@@ -121,6 +121,44 @@ Goed om te weten:
 - Een bulk-export van een complete Companion-pagina (`.companionconfig`) zit er bewust niet in: dat formaat
   verandert per Companion-versie.
 
+### ATEM via Companion (macro's en automatische markers)
+
+De Marker Logger praat niet zelf met de ATEM. Companion stuurt beide aan, dus je hebt geen extra software nodig.
+Voeg in Companion naast **Generic: HTTP Requests** ook de module **Blackmagic: ATEM** toe, met het IP-adres van de
+ATEM.
+
+**Eén knop: macro starten en marker zetten**
+
+1. Maak een knop in Companion.
+2. Voeg bij *Press actions* toe:
+   - **ATEM → Run macro** en kies het macronummer;
+   - **Generic HTTP → GET** met de marker-URL uit *Knoppen → Kopieer voor Companion*.
+3. Beide acties gaan tegelijk af. Wil je de marker pas na de macro? Zet dan een vertraging (in ms) op de HTTP-actie.
+4. Wil je meer vastleggen? Zet een vaste notitie in de URL, bijvoorbeeld
+   `http://127.0.0.1:8787/api/m/b7k2?key=…&note=Macro%203`. Companion-variabelen mogen ook in de URL staan.
+
+**Automatisch: marker bij wat er in de ATEM gebeurt**
+
+Daarvoor gebruik je een *Trigger* in Companion (tabblad **Triggers**):
+
+| Wat | Gebeurtenis in Companion | Actie |
+|---|---|---|
+| Marker bij elke programwissel | *On variable change* op de program-bron van de ATEM (kies de variabele in de lijst) | HTTP GET naar de URL van een marker-knop, bijv. "Cut" |
+| Sessie starten met de ATEM-opname | Een ATEM-feedback voor "opname actief" wordt waar | HTTP GET naar `/api/session/start?key=…&name=…` |
+| Sessie stoppen | Dezelfde feedback wordt onwaar | HTTP GET naar `/api/session/stop?key=…` |
+
+Tips:
+
+- Maak voor automatische markers een **aparte knop** in de Marker Logger, bijvoorbeeld "Cut" in wit. Dan zie je ze
+  in Premiere los van je handmatige markers. Je kunt de knop ook op inactief zetten in de Marker Logger, dan negeert
+  hij die markers tijdelijk.
+- De tijd van een marker komt van de **Mac-klok** (plus de offset van de sessie), niet van de ATEM-timecode.
+  Kalibreer de offset tegen de recorder (§2) als de ATEM-opname je bron is.
+- De Marker Logger weet niet welke macro of bron het was. Zet dat in de notitie (`&note=…`) als je het in Premiere
+  wilt zien.
+- Precieze namen van acties, variabelen en feedbacks verschillen per versie van de ATEM-module. Kies ze in de
+  keuzelijsten van Companion.
+
 ## 6. Telefoon en tablet (LAN)
 
 - Op de Live-pagina van de Mac staan het **LAN-adres** en een **QR-code** (lokaal gemaakt, zonder externe dienst).
