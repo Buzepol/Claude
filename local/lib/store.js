@@ -139,8 +139,9 @@ export function openStore(dbPath, { origin = 'local' } = {}) {
   function activeSession() {
     const id = getKv('active_session_id');
     if (!id) return null;
-    const s = getSession(id);
-    return s && s.status === 'active' ? s : null;
+    // Alleen de instance-lokale pointer telt: een sessie die elders (online) gesloten wordt,
+    // mag het loggen hier nooit stoppen.
+    return getSession(id);
   }
   function activateSession(id) {
     return tx(() => {

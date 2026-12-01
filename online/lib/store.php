@@ -355,8 +355,8 @@ final class Store
         if (!$id) {
             return null;
         }
-        $s = $this->getSession($id);
-        return $s && $s['status'] === 'active' ? $s : null;
+        // Alleen de instance-lokale pointer telt (zie local/lib/store.js).
+        return $this->getSession($id);
     }
 
     public function activateSession(string $id): array
