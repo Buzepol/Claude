@@ -1,0 +1,9 @@
+node_modules/
+local/runtime/
+dist/
+.data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+.superpowers/
+.DS_Store

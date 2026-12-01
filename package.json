@@ -1,0 +1,13 @@
+{
+  "name": "buzepol-marker-logger",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Offline-first marker logger voor live productie (Companion / web) met export naar Premiere Pro.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "start": "node local/server.js",
+    "release": "bash scripts/build-release.sh"
+  },
+  "engines": { "node": ">=22.13" }
+}
