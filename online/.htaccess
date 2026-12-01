@@ -1,0 +1,22 @@
+# Buzepol Marker Logger — online instance (Apache)
+Options -Indexes
+DirectoryIndex index.html index.php
+
+# Gevoelige bestanden nooit uitleveren
+<FilesMatch "^(config\.php|config\.example\.php|router-dev\.php|.*\.sqlite.*|.*\.sql)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # Authorization-header doorgeven aan PHP (nodig voor sync-token)
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+  RewriteRule ^api/ api.php [QSA,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set X-Frame-Options "DENY"
+  Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'"
+</IfModule>
