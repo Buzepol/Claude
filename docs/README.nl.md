@@ -1,0 +1,275 @@
+# Buzepol Marker Logger — handleiding
+
+Met de Marker Logger plaats je tijdens een opname markers met een tijdstempel: via de Stream Deck (Bitfocus Companion 5),
+in de browser op de Mac, of op een telefoon of tablet. Na afloop exporteer je ze naar Premiere Pro. De markers staan dan
+op het juiste frame van je opname.
+
+- Werkt volledig **zonder internet**. Is er wel verbinding, dan synchroniseert hij met `tools.buzepol.nl/markers`.
+- Een marker wordt altijd eerst lokaal opgeslagen. Netwerk of sync kan het plaatsen van een marker nooit blokkeren.
+
+---
+
+## 1. Downloaden en eerste start (Mac)
+
+1. Log in op **https://tools.buzepol.nl/markers/download/** en download `buzepol-markers-<versie>.zip`.
+2. Pak de zip uit en zet de map `BuzepolMarkers` op een vaste plek, bijvoorbeeld in `~/Programma's` of `~/Documenten`.
+   Verplaats de map later liever niet (de autostart verwijst ernaar).
+3. **Gatekeeper (eenmalig):** macOS blokkeert gedownloade scripts. Kies één van deze twee manieren:
+   - Klik met rechts op `start.command`, kies **Open** en klik nog eens op **Open**.
+   - Of haal in Terminal het quarantaine-kenmerk van de hele map af:
+     ```bash
+     xattr -dr com.apple.quarantine ~/Documenten/BuzepolMarkers
+     ```
+4. Dubbelklik `start.command`. Bij de **eerste** start downloadt het script de Node.js-runtime (v26 LTS, ±50 MB) van
+   nodejs.org, controleert de SHA-256 en zet hem in `BuzepolMarkers/runtime/`. Daarna is er nooit meer internet nodig.
+   Een al geïnstalleerde systeem-Node wordt genegeerd. Geen `sudo`, geen Homebrew.
+5. De browser opent `http://127.0.0.1:8787/`. Kies een **admin-wachtwoord** (min. 8 tekens).
+
+Geen internet bij de eerste start? Het script legt uit wat je kunt doen: kopieer de map `runtime` van een andere Mac
+waarop de Marker Logger al gedraaid heeft, of zorg voor de mirror op tools.buzepol.nl (zie §8.4).
+
+**Waar staat mijn data?** In `~/Library/Application Support/BuzepolMarkers/`:
+
+| Bestand/map | Inhoud |
+|---|---|
+| `markers.sqlite` | De database (sessies, knoppen, markers) |
+| `config.jsonc` | Instellingen met uitleg in commentaar |
+| `backups/` | Dagelijkse backup van de database, de laatste 14 dagen |
+| `logs/server.log` | Serverlog (`launchd.log` bij autostart) |
+| `app-backups/` | Backup van de app-code van vóór elke update |
+
+Updates en een nieuwe download laten deze map ongemoeid.
+
+## 2. Werken met de Live-pagina
+
+- **Sessie** = één opname. Start er een op de Live-pagina: geef een naam, de framerate, eventueel drop-frame en de
+  **clip-start-timecode** (de TOD-timecode waarop de opname begint). Er is per instance precies één actieve sessie.
+- **Knoppen**: tik op een gekleurde knop om een marker te plaatsen. Sneltoetsen: **spatie** = eerste knop, **1–9** =
+  knoppen in volgorde.
+- De **markerlijst** werkt elke seconde bij. Klik op een naam of notitie om die te bewerken (Enter = opslaan, Esc =
+  annuleren). Je kunt ook de kleur wijzigen of een marker verwijderen. "Ongedaan maken" verwijdert de laatste marker.
+- Bovenaan zie je de **TOD-klok** (incl. offset) en de **positie in de clip**.
+- Rechtsboven staat de **sync-status**: `sync uit`, `gesynct`, `n te syncen` of `offline`. Ga er met de muis op staan
+  voor het tijdstip van de laatste sync en een eventuele fout.
+
+### Timing en kalibratie
+
+- De tijd van een marker is het moment waarop de **server** het verzoek ontvangt (Mac-klok, ms-precisie).
+- Effectieve marker-TOD = servertijd + **klok-offset** van de sessie.
+- Loopt de camera of recorder niet gelijk met de Mac? Ga naar *Sessies → (sessie) → Klok kalibreren*. Houd de camera
+  naast het scherm, klik **Vastleggen** en typ de timecode die de camera op dat moment toonde. De offset wordt berekend;
+  klik daarna op **Opslaan**.
+- Is de Mac lang offline geweest, dan kan de klok wat verlopen zijn (macOS synchroniseert via NTP zodra er internet is).
+  Kalibreer in dat geval vlak voor de opname.
+- **Drop-frame** (29,97/59,94 DF) wordt exact berekend.
+- **Let op bij 23,976 / 29,97 / 59,94 zonder drop-frame (NDF):** een NDF-timecode loopt 0,1% langzamer dan de
+  wandklok (±3,6 s per uur). Recorders die NDF-TOD gebruiken, springen meestal elke seconde mee met de klok. Daar gaat
+  de Marker Logger ook van uit. Twijfel je, gebruik dan DF of kalibreer met de offset.
+- Markers buiten de clip (vóór de start of na de duur) worden **gemarkeerd, niet verwijderd**.
+- Gaat een opname over middernacht (bijv. start 23:50), dan krijgen markers na 00:00 de juiste positie (+1 dag).
+
+## 3. Autostart
+
+Wil je dat de server altijd draait, ook zonder Terminal-venster? Dubbelklik `install-autostart.command`.
+
+- Er wordt een LaunchAgent gemaakt (`~/Library/LaunchAgents/nl.buzepol.markers.plist`), zonder `sudo`.
+- De server start bij het inloggen en herstart automatisch als hij stopt.
+- De log staat in `~/Library/Application Support/BuzepolMarkers/logs/launchd.log`.
+- Map verplaatst? Voer `install-autostart.command` opnieuw uit.
+- Uitzetten: `uninstall-autostart.command`.
+
+## 4. Bijwerken
+
+Dubbelklik `update.command`.
+
+1. Het script leest `version.json` op tools.buzepol.nl en vergelijkt dat met de versie in de map.
+2. Is er een nieuwere versie, dan downloadt het de zip. Daarvoor gebruikt het het sync-token uit je instellingen, dus
+   dat moet ingevuld zijn.
+3. Eerst wordt de huidige app-code gebackupt naar `app-backups/` (de laatste 5 blijven bewaard).
+4. Daarna wordt de app-code vervangen. **Data, instellingen en de runtime blijven behouden.** Vraagt de nieuwe versie
+   een andere Node-versie, dan wordt die bij de volgende start opgehaald.
+5. Staat autostart aan, dan wordt de server automatisch herstart.
+
+Terug naar de vorige versie? Pak de nieuwste zip uit `app-backups/` uit over de app-map.
+
+## 5. Companion instellen (Stream Deck)
+
+Companion praat **altijd met de lokale server** (`http://127.0.0.1:8787`), nooit rechtstreeks met internet.
+
+1. Voeg in Companion een verbinding **Generic: HTTP Requests** toe. De Base URL mag leeg blijven.
+2. Open in de Marker Logger **Knoppen** (inloggen als admin). Klik bij een knop op **Kopieer voor Companion**.
+3. De kaart toont per waarde een kopieerknop:
+   - **Actie:** `GET`
+   - **URL:** bijv. `http://127.0.0.1:8787/api/m/b7k2?key=…`
+   - **Knoptekst**, **achtergrondkleur** en **tekstkleur** (hex)
+4. Maak in Companion een knop en zet daar een *HTTP GET*-actie op met die URL. Neem tekst en kleuren over.
+5. Onderaan de pagina staan dezelfde kaarten voor **Ongedaan maken**, **Sessie starten**, **Sessie stoppen** en
+   **Status**.
+
+Goed om te weten:
+- **Knop-ID's veranderen nooit.** Hernoemen of een andere kleur geven breekt je Companion-knoppen dus niet. Bestaande
+  markers houden hun oude naam en kleur.
+- De URL's bevatten de **API-key**. Deel ze niet. Heb je de API-key vernieuwd (*Instellingen → Sleutels*)? Plak dan
+  alle URL's opnieuw in Companion.
+- **Status voor feedback:** `GET /api/status?key=…` geeft
+  `{session, count, last:{name, tod}, sync:{online, unsynced}}`. In Companion kun je de respons in een variabele
+  zetten ("JSON Response Data Variable") en zo bijvoorbeeld het aantal markers op een knop tonen.
+- Antwoorden bij fouten: `unknown_button`, `inactive_button`, `no_active_session` of `bad_key`.
+- Een bulk-export van een complete Companion-pagina (`.companionconfig`) zit er bewust niet in: dat formaat
+  verandert per Companion-versie.
+
+## 6. Telefoon en tablet (LAN)
+
+- Op de Live-pagina van de Mac staan het **LAN-adres** en een **QR-code** (lokaal gemaakt, zonder externe dienst).
+- Scan de code op een apparaat in hetzelfde wifi-netwerk, kies **Apparaat (PIN)** en voer de PIN in (*Instellingen →
+  Sleutels*). Geef het apparaat een naam: die staat als "bron" bij de markers.
+- De Mac zelf hoeft geen PIN in te voeren. Dat kun je uitzetten onder *Instellingen → Toegang*.
+- **Verbinding weg?** Er verschijnt een rode melding. Tikken worden dan in de browser bewaard (IndexedDB), met de tijd
+  van het apparaat gecorrigeerd voor het gemeten klokverschil. Ze worden automatisch verstuurd zodra de server weer
+  bereikbaar is, en krijgen het label **vertraagd**.
+- Krijgt de telefoon geen verbinding? Sta in *Systeeminstellingen → Netwerk → Firewall* binnenkomende verbindingen
+  voor `node` toe. macOS vraagt hier meestal zelf om bij de eerste start.
+
+## 7. Sync met de online instance
+
+1. Zorg dat de online instance draait (§8).
+2. Kies *Instellingen → Synchronisatie*:
+   - **Online adres:** `https://tools.buzepol.nl/markers`
+   - **Sync-token:** exact hetzelfde als `sync_token` in `config.php` online. Met *Sleutels → Sync-token → Vernieuwen*
+     maak je lokaal een sterk token aan; kopieer dat naar `config.php`.
+   - Zet **Sync aan** en klik op **Opslaan**, daarna eventueel op **Sync nu**.
+3. Met verbinding synct de server elke 10 seconden (instelbaar). Zonder verbinding probeert hij het steeds minder vaak,
+   tot maximaal eens per minuut.
+
+Wat er gebeurt:
+- Lokale sessies, markers en knoppen gaan naar online. Wat online gewijzigd of geplaatst is, komt terug naar de Mac.
+- Alle records hebben een UUID (knoppen een vaste korte ID). Bij een conflict wint de **laatste wijziging**
+  (`updated_at`). Verwijderen werkt via een "tombstone", zodat het verwijderen ook aan de andere kant aankomt.
+- Elke instance heeft zijn **eigen actieve sessie**. Een sessie die online gestopt wordt, stopt het loggen op de Mac
+  niet.
+- Knoppen zijn overal gelijk, met dezelfde ID's.
+
+## 8. Online instance installeren (Versio)
+
+### 8.1 Bestanden bouwen
+
+Op een computer met de broncode (en `zip`):
+```bash
+bash scripts/build-release.sh
+```
+Dat levert `dist/online/` op (en dezelfde inhoud als `dist/buzepol-markers-online-<versie>.zip`), plus de Mac-zip.
+
+### 8.2 Uploaden
+
+1. Maak in de Versio-bestandsbeheerder de map `markers` aan in de webroot van `tools.buzepol.nl`.
+2. Upload de **inhoud** van `dist/online/` naar die map. Upload ook de verborgen `.htaccess`-bestanden. Kan de
+   bestandsbeheerder zips uitpakken, upload dan de online-zip en pak hem daar uit.
+3. Open **https://tools.buzepol.nl/markers/check.php**. Die controleert:
+   - PHP ≥ 8.0, PDO, pdo_sqlite en mbstring;
+   - of de map boven de webroot of `./data` schrijfbaar is;
+   - of `config.php` gevonden wordt en goed is ingevuld;
+   - of `/api/` werkt via mod_rewrite. Zonder rewrite valt de app automatisch terug op `api.php?__path=…`.
+
+   Onderaan staat een formulier waarmee je een **wachtwoord-hash** maakt.
+
+### 8.3 Configureren
+
+1. Kopieer `config.example.php` naar `config.php` en vul in:
+   - `admin_password_hash`: de hash uit check.php;
+   - `sync_token`: hetzelfde als lokaal, min. 20 tekens;
+   - `api_key` en `pin`.
+2. **Zet `config.php` bij voorkeur buiten de webroot:** `<map boven public_html>/buzepol-markers/config.php` wordt
+   automatisch gevonden. Laat je hem naast `api.php` staan, dan blokkeert `.htaccess` directe toegang.
+3. **Database:** komt automatisch in `<map boven webroot>/buzepol-markers-data/` als die schrijfbaar is, anders in
+   `markers/data/` (afgeschermd met `.htaccess`). Je kunt ook een eigen pad opgeven met `data_dir`.
+4. Controleer `check.php` nog een keer en **verwijder hem daarna**.
+
+De online-instellingen (PIN, keys, token) zijn in de web-UI alleen te lezen. Wijzigen doe je in `config.php`.
+
+### 8.4 Node-runtime-mirror (optioneel)
+
+Voor als nodejs.org onbereikbaar is: download van `https://nodejs.org/dist/v26.14.0/` deze drie bestanden:
+- `SHASUMS256.txt`
+- `node-v26.14.0-darwin-arm64.tar.gz`
+- `node-v26.14.0-darwin-x64.tar.gz`
+
+Upload ze ongewijzigd naar `markers/runtime/v26.14.0/`. `start.command` probeert eerst nodejs.org en daarna deze
+mirror, en controleert in beide gevallen de SHA-256.
+
+### 8.5 Nieuwe versie publiceren
+
+1. Verhoog `VERSION` (en eventueel `local/runtime.version`).
+2. Draai `scripts/build-release.sh`.
+3. Upload `dist/online/download/files/buzepol-markers-<versie>.zip` en `dist/online/version.json`, plus eventueel
+   gewijzigde online-bestanden.
+
+`update.command` op de Macs vindt de nieuwe versie dan vanzelf.
+
+## 9. Exporteren naar Premiere Pro (stap voor stap)
+
+1. Controleer bij de sessie de **framerate**, **drop-frame**, de **clip-start-timecode** (TOD van de recorder bij het
+   begin van de opname) en de **bestandsnaam** van de opname. Vul eventueel de **duur** in.
+2. Ga naar **Export** en kies de sessie. De voorbeeldtabel toont per marker de TOD, de clip-timecode en het
+   framenummer. Markers buiten de clip zijn oranje.
+3. Klik op **Premiere Pro (XML met clip)**.
+4. In Premiere: **Bestand › Importeren…** en kies het `.xml`-bestand. Er verschijnt een reeks met de sessienaam en een
+   (offline) clip met de bestandsnaam.
+5. Klik met rechts op de offline clip, kies **Media koppelen…** en wijs je echte opname aan.
+6. De markers staan **op de clip**, op het juiste frame, met naam en notitie.
+
+Varianten en beperkingen:
+- **Alleen markers:** maakt een lege reeks die begint op de clip-start-TC, met reeksmarkers. Handig om in een
+  bestaande reeks te plakken of als referentie.
+- **Kleur:** Premiere leest markerkleuren niet betrouwbaar uit FCP7-XML. De kleur staat daarom als `[red]`, `[green]`,
+  enz. aan het eind van de opmerking. Met de testpagina (*Test*) kun je zelf controleren hoe jouw Premiere-versie het
+  importeert.
+- Markers **buiten de clip** komen niet in de XML/EDL, wel in de CSV.
+- **Testen zonder echte opname:** met *Test → Maak testsessie* maak je een nep-sessie (25 fps of 29,97 DF, markers
+  elke ~30 s) en download je de XML. Er wordt niets opgeslagen.
+
+### DaVinci Resolve (EDL)
+
+Download **DaVinci Resolve (EDL)**. Zet in Resolve de tijdlijn-starttimecode gelijk aan de clip-start, en kies dan
+*Timeline › Import › Timeline Markers from EDL…*. Kleuren worden overgenomen: oranje wordt *Sand*, wit wordt *Cream*.
+
+### CSV
+
+Kolommen: `nr, tod, clip_tc, frame, name, note, color, button, source, delayed, out_of_range`. Het bestand is UTF-8 met
+BOM, zodat Excel en Numbers accenten goed tonen.
+
+## 10. Beveiliging
+
+- De Companion-endpoints vragen de **API-key**, de web-UI een login (admin-wachtwoord of PIN), en de sync een apart
+  **sync-token**.
+- Wachtwoorden worden gehasht opgeslagen: lokaal met scrypt, online met `password_hash`.
+- Alle databasequeries gebruiken prepared statements.
+- Er is rate limiting op inloggen (10 per minuut) en op de Companion-endpoints.
+- Er worden geen externe CDN's of fonts gebruikt. De QR-code wordt lokaal gemaakt.
+
+## 11. Problemen oplossen
+
+| Probleem | Oplossing |
+|---|---|
+| "Poort al in gebruik" | Draait de server al via autostart? Open dan http://127.0.0.1:8787/. Of wijzig `port` in `config.jsonc`. |
+| Companion geeft `bad_key` | Kopieer de URL opnieuw (de API-key is vernieuwd). |
+| Companion geeft `no_active_session` | Start een sessie, op de Live-pagina of met de Start-knop. |
+| Telefoon kan niet verbinden | Zit hij op hetzelfde wifi-netwerk? Sta `node` toe in de macOS-firewall. |
+| Sync blijft `offline` | Controleer adres en token. Een `bad_token`-fout betekent dat het token lokaal en online niet gelijk is. |
+| Markers zitten er een vast stukje naast | Kalibreer de offset (§2). |
+| Database terugzetten | Stop de server en kopieer een bestand uit `backups/` naar `markers.sqlite`. |
+
+## 12. Voor ontwikkelaars
+
+```bash
+npm test
+```
+
+- Draait de unit-, API-, PHP-, sync-, release- en browsertests. Nodig: Node ≥ 22.13, PHP 8 met pdo_sqlite, en
+  Playwright voor de browsertests.
+- `BM_TEST_DOWNLOAD=1 npm test` test ook de echte download van Node van nodejs.org.
+- `BM_QR_PY=/pad/naar/python-met-opencv npm test` controleert de QR-codes met een echte decoder.
+- Lokaal de online instance draaien:
+  ```bash
+  BM_CONFIG=/pad/naar/config.php php -S 127.0.0.1:8080 -t online online/router-dev.php
+  ```
+- Het API-contract staat in `docs/API.md`.
