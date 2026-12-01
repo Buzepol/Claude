@@ -13,6 +13,12 @@ if (strpos($uri, '/api/') === 0) {
     require __DIR__ . '/api.php';
     return true;
 }
+if ($uri !== '/' && is_dir(__DIR__ . $uri) && is_file(__DIR__ . rtrim($uri, '/') . '/index.php')) {
+    $_SERVER['SCRIPT_NAME'] = rtrim($uri, '/') . '/index.php';
+    chdir(__DIR__ . $uri);
+    require __DIR__ . rtrim($uri, '/') . '/index.php';
+    return true;
+}
 if ($uri !== '/' && is_file(__DIR__ . $uri)) {
     return false;
 }
