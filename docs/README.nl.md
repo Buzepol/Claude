@@ -137,6 +137,42 @@ ATEM.
 4. Wil je meer vastleggen? Zet een vaste notitie in de URL, bijvoorbeeld
    `http://127.0.0.1:8787/api/m/b7k2?key=…&note=Macro%203`. Companion-variabelen mogen ook in de URL staan.
 
+**Macro gestart op de ATEM zelf → automatisch een marker**
+
+Werkt ook als je de macro op het ATEM-paneel of in ATEM Software Control start. De ATEM-module meldt aan Companion dat
+er een macro loopt, via de feedback **Macro: State**.
+
+*Eenmalig voorbereiden:*
+
+1. Maak in de Marker Logger een knop voor macro-markers, bijvoorbeeld "Macro" in paars. Klik op *Kopieer voor
+   Companion* en kopieer de URL.
+2. Controleer in Companion of de ATEM-verbinding groen is.
+3. Geef elke macro in de ATEM **minimaal 1 frame pauze**. Een macro van lengte nul ziet Companion soms niet starten.
+
+*Per macro een trigger maken (Companion → tabblad **Triggers** → **Add trigger**):*
+
+1. **Naam:** bijv. `Marker bij macro 3`.
+2. **Events:** voeg toe *On condition becoming true*.
+3. **Conditions:** voeg de feedback van de ATEM toe → **Macro: State**:
+   - *Macro*: kies het macronummer (bijv. 3);
+   - *State*: **Is Running**.
+4. **Actions:** voeg toe **Generic HTTP → GET**, met als URL de gekopieerde marker-URL plus de macronaam als notitie:
+   `http://127.0.0.1:8787/api/m/<knop-id>?key=<api-key>&note=$(atem:macro_3)`
+   (`$(atem:macro_3)` wordt de naam van macro 3 in de ATEM; dat getal moet gelijk zijn aan het macronummer
+   uit stap 3.)
+5. Zet de trigger aan (schakelaar *Enabled*).
+
+*Testen:* start macro 3 op de ATEM. Op de Live-pagina verschijnt meteen een marker "Macro" met de macronaam als
+notitie. Herhaal de trigger voor elke macro die je wilt loggen; met *Duplicate* gaat dat snel, verander dan alleen
+het macronummer in de condition en in `$(atem:macro_N)`.
+
+Goed om te weten:
+
+- De marker komt op het moment dat de macro **begint**. Een lange macro geeft dus één marker, aan het begin.
+- Start je de macro via een Companion-knop? Gebruik dan óf de trigger, óf de HTTP-actie op die knop, niet allebei,
+  anders krijg je twee markers.
+- Er is geen variabele "welke macro loopt er nu"; daarom één trigger per macro.
+
 **Automatisch: marker bij wat er in de ATEM gebeurt**
 
 Daarvoor gebruik je een *Trigger* in Companion (tabblad **Triggers**):
