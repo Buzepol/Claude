@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { startServer } from '../local/server.js';
+import { request as httpRequest } from 'node:http';
 import { tmpHome, client } from './helpers.js';
 
 let srv; let base; let key; let home;
@@ -191,4 +192,43 @@ test('data survives server restart', async () => {
   base = `http://127.0.0.1:${srv.port}`;
   assert.equal(srv.store.listSessions().length, before);
   assert.equal(srv.config.apiKey, key);
+});
+
+test('malformed URI or cookie never crashes the server (review C1)', async () => {
+  const c = client(base);
+  const r1 = await c.get('/api/m/%E0?key=x');
+  assert.equal(r1.status, 400);
+  const r2 = await c.get(`/api/status?key=${key}`, { cookie: 'other=50%; bm_sess=%' });
+  assert.equal(r2.status, 200);
+  assert.equal((await c.get('/api/time')).status, 200);
+});
+
+function raw(method, path, headers, body) {
+  return new Promise((resolve, reject) => {
+    const r = httpRequest({ host: '127.0.0.1', port: srv.port, method, path, headers }, (res) => {
+      let t = ''; res.on('data', (d) => { t += d; }); res.on('end', () => resolve({ status: res.statusCode, text: t }));
+    });
+    r.on('error', reject);
+    if (body) r.write(body);
+    r.end();
+  });
+}
+
+test('cross-site requests are rejected (review I5)', async () => {
+  const body = JSON.stringify({ name: 'evil', start: true });
+  let r = await raw('POST', '/api/sessions', { origin: 'https://evil.example', 'content-type': 'application/json' }, body);
+  assert.equal(r.status, 403);
+  r = await raw('POST', '/api/sessions', { 'content-type': 'text/plain' }, body);
+  assert.equal(r.status, 415);
+  r = await raw('GET', '/api/live', { host: 'evil.example:8787' });
+  assert.equal(r.status, 403);
+  r = await raw('POST', '/api/setup', { host: 'rebind.attacker.test', 'content-type': 'application/json' }, JSON.stringify({ password: 'aaaaaaaaaa' }));
+  assert.equal(r.status, 403);
+  // legitiem: zelfde origin, localhost en .local-naam
+  r = await raw('GET', '/api/time', { host: `localhost:${srv.port}` });
+  assert.equal(r.status, 200);
+  r = await raw('GET', '/api/time', { host: 'robins-mac.local:8787' });
+  assert.equal(r.status, 200);
+  r = await raw('POST', '/api/undo', { origin: `http://127.0.0.1:${srv.port}`, 'content-type': 'application/json' }, '{}');
+  assert.notEqual(r.status, 403);
 });

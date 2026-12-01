@@ -35,7 +35,8 @@ export function parseCookies(header = '') {
   const out = {};
   for (const part of header.split(';')) {
     const i = part.indexOf('=');
-    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+    if (i <= 0) continue;
+    try { out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim()); } catch { /* ongeldige cookie van een andere app: negeren */ }
   }
   return out;
 }
@@ -55,7 +56,9 @@ export function createRouter(routes) {
       pathMatched = true;
       if (r.method !== method) continue;
       const params = {};
-      r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+      try {
+        r.keys.forEach((k, i) => { params[k] = decodeURIComponent(m[i + 1]); });
+      } catch { return { badRequest: true }; }
       return { handler: r.handler, params, opts: r.opts };
     }
     return pathMatched ? { methodNotAllowed: true } : null;

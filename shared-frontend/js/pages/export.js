@@ -1,7 +1,7 @@
 import { h, toast, download, slug, COLOR_HEX, COLOR_NL } from '../ui.js';
 import { get, message } from '../api.js';
 import { go } from '../app.js';
-import { computeRows, toCsv, toXmeml, toEdl } from '../lib/export.js';
+import { computeRows, clipStartProblem, toCsv, toXmeml, toEdl } from '../lib/export.js';
 
 export async function render(view, { args, state }) {
   const { sessions, active } = await get('sessions');
@@ -23,7 +23,7 @@ export function showExport(view, session, markers, timeZone) {
   const rows = computeRows(session, markers, { timeZone });
   const oor = rows.filter((r) => r.outOfRange).length;
   const base = `${slug(session.name)}-${session.date || 'sessie'}`;
-  const noStart = !session.clip_start_tc;
+  const startProblem = clipStartProblem(session);
   const files = [
     ['Premiere Pro (XML met clip)', `${base}.xml`, () => toXmeml(session, rows, { markersOnly: false }), 'application/xml'],
     ['Premiere Pro (alleen markers)', `${base}-markers.xml`, () => toXmeml(session, rows, { markersOnly: true }), 'application/xml'],
@@ -32,7 +32,11 @@ export function showExport(view, session, markers, timeZone) {
   ];
   view.append(h('div', { class: 'panel' },
     h('h2', {}, 'Downloaden'),
-    noStart ? h('div', { class: 'banner warn' }, 'Er is geen clip-start-timecode ingesteld. Vul die in bij de sessie, anders kunnen markers niet op de juiste plek in de clip staan.', ' ', h('a', { href: `#/sessies/${session.id}` }, 'Sessie bewerken')) : null,
+    startProblem ? h('div', { class: 'banner warn' },
+      startProblem === 'missing'
+        ? 'Er is geen clip-start-timecode ingesteld. Vul die in bij de sessie, anders kunnen markers niet op de juiste plek in de clip staan.'
+        : `De clip-start-timecode "${session.clip_start_tc}" is ongeldig voor ${session.fps} fps${Number(session.drop_frame) ? ' DF' : ''}. De XML en EDL bevatten zo geen markers. Pas hem aan bij de sessie.`,
+      ' ', h('a', { href: `#/sessies/${session.id}` }, 'Sessie bewerken')) : null,
     oor ? h('div', { class: 'banner warn' }, `${oor} marker(s) vallen buiten de clip. Ze staan wel in de CSV, maar niet in de XML/EDL.`) : null,
     h('div', { class: 'actions' }, files.map(([label, name, make, type]) => h('button', {
       class: 'btn primary', onclick: () => { try { download(name, make(), type); } catch (e) { toast(String(e.message || e), { error: true }); } },

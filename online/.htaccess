@@ -1,6 +1,6 @@
 # Buzepol Marker Logger — online instance (Apache)
 Options -Indexes
-DirectoryIndex index.html
+DirectoryIndex index.html index.php
 
 # Gevoelige bestanden nooit uitleveren
 <FilesMatch "^(config\.php|config\.example\.php|router-dev\.php|.*\.sqlite.*|.*\.sql)$">

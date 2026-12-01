@@ -12,7 +12,7 @@ const DEFAULT_BUTTONS = [['Goed', 'green'], ['Fout', 'red'], ['Highlight', 'yell
 
 export function openStore(dbPath, { origin = 'local' } = {}) {
   const db = new DatabaseSync(dbPath);
-  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=OFF;');
+  db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=OFF;');
   db.exec(SCHEMA);
 
   const stmts = new Map();
@@ -219,23 +219,31 @@ export function openStore(dbPath, { origin = 'local' } = {}) {
 
   // ---------- sync ----------
   const KINDS = ['sessions', 'buttons', 'markers'];
-  function changesSince(since, limit = 2000) {
-    const out = { maxSeq: since };
+  // Pagineer per soort, maar houd de seq-grens consistent: als een soort is afgekapt, mag de
+  // cursor niet voorbij de laatst meegestuurde rij van die soort springen.
+  function page(where, args, limit) {
+    const out = {};
+    let cap = Infinity;
     for (const k of KINDS) {
-      out[k] = q(`SELECT * FROM ${k} WHERE seq > ? ORDER BY seq LIMIT ?`).all(since, limit);
-      for (const r of out[k]) out.maxSeq = Math.max(out.maxSeq, r.seq);
+      out[k] = q(`SELECT * FROM ${k} WHERE ${where} ORDER BY seq LIMIT ?`).all(...args, limit);
+      if (out[k].length >= limit) cap = Math.min(cap, out[k][out[k].length - 1].seq);
+    }
+    let maxSeq = 0;
+    for (const k of KINDS) {
+      out[k] = out[k].filter((r) => r.seq <= cap);
+      for (const r of out[k]) maxSeq = Math.max(maxSeq, r.seq);
       out[k] = out[k].map(clean);
     }
+    out.maxSeq = maxSeq;
+    return out;
+  }
+  function changesSince(since, limit = 2000) {
+    const out = page('seq > ?', [since], limit);
+    out.maxSeq = Math.max(out.maxSeq, since);
     return out;
   }
   function dirtyChanges(limit = 2000) {
-    const out = { maxSeq: 0 };
-    for (const k of KINDS) {
-      out[k] = q(`SELECT * FROM ${k} WHERE dirty = 1 ORDER BY seq LIMIT ?`).all(limit);
-      for (const r of out[k]) out.maxSeq = Math.max(out.maxSeq, r.seq);
-      out[k] = out[k].map(clean);
-    }
-    return out;
+    return page('dirty = 1', [], limit);
   }
   function markPushed(maxSeq) {
     for (const k of KINDS) q(`UPDATE ${k} SET dirty = 0 WHERE dirty = 1 AND seq <= ?`).run(maxSeq);

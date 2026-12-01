@@ -1,5 +1,8 @@
 // Offline-wachtrij in IndexedDB: taps die de server niet bereikten, met client-tijd.
-import { post, OfflineError } from './api.js';
+import { post, OfflineError, ApiError } from './api.js';
+
+// Alleen bij deze fouten is opnieuw proberen zinloos; al het andere (401, 429, 5xx…) blijft in de wachtrij.
+const DEFINITIVE = new Set(['unknown_button', 'inactive_button', 'no_session', 'not_found', 'bad_color']);
 
 const DB = 'bm-queue';
 const STORE = 'taps';
@@ -60,7 +63,7 @@ export async function flush() {
         await post('markers', { buttonId: item.buttonId, sessionId: item.sessionId, delayed: true, clientTs: item.clientTs, tsEstimate: item.tsEstimate });
         sent++;
       } catch (e) {
-        if (e instanceof OfflineError) break;
+        if (!(e instanceof ApiError) || !DEFINITIVE.has(e.code)) break; // later opnieuw
         failed++; // bv. knop verwijderd: niet eeuwig blijven proberen
       }
       await remove(item.id);

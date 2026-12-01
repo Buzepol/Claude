@@ -56,7 +56,7 @@ final class Store
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
-        $this->db->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000;');
+        $this->db->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;');
         $this->db->exec((string) file_get_contents(__DIR__ . '/schema.sql'));
     }
 
@@ -68,9 +68,16 @@ final class Store
         return $st;
     }
 
+    private bool $inTx = false;
+
+    // Herbruikbare transactie (BEGIN IMMEDIATE = schrijfslot). Geneste aanroepen lopen mee in de buitenste.
     public function tx(callable $fn)
     {
+        if ($this->inTx) {
+            return $fn();
+        }
         $this->db->exec('BEGIN IMMEDIATE');
+        $this->inTx = true;
         try {
             $r = $fn();
             $this->db->exec('COMMIT');
@@ -78,6 +85,8 @@ final class Store
         } catch (Throwable $e) {
             $this->db->exec('ROLLBACK');
             throw $e;
+        } finally {
+            $this->inTx = false;
         }
     }
 
@@ -160,6 +169,12 @@ final class Store
     }
 
     private function write(string $kind, array $rec, bool $dirty): array
+    {
+        // seq lezen + ophogen + insert moet atomair zijn: meerdere PHP-processen schrijven tegelijk.
+        return $this->tx(fn () => $this->writeLocked($kind, $rec, $dirty));
+    }
+
+    private function writeLocked(string $kind, array $rec, bool $dirty): array
     {
         $f = self::FIELDS[$kind];
         $cols = array_merge($f, ['seq', 'dirty']);
@@ -469,15 +484,26 @@ final class Store
     }
 
     // ---------- sync ----------
+    // Zie local/lib/store.js page(): cursor nooit voorbij een afgekapte soort laten springen.
     public function changesSince(int $since, int $limit = 2000): array
     {
-        $out = ['maxSeq' => $since];
+        $rows = [];
+        $cap = PHP_INT_MAX;
+        $more = false;
         foreach (array_keys(self::FIELDS) as $k) {
-            $rows = $this->q("SELECT * FROM {$k} WHERE seq > ? ORDER BY seq LIMIT ?", [$since, $limit])->fetchAll();
-            foreach ($rows as $r) {
+            $rows[$k] = $this->q("SELECT * FROM {$k} WHERE seq > ? ORDER BY seq LIMIT ?", [$since, $limit])->fetchAll();
+            if (count($rows[$k]) >= $limit) {
+                $cap = min($cap, (int) end($rows[$k])['seq']);
+                $more = true;
+            }
+        }
+        $out = ['maxSeq' => $since, 'more' => $more];
+        foreach (array_keys(self::FIELDS) as $k) {
+            $keep = array_values(array_filter($rows[$k], fn ($r) => (int) $r['seq'] <= $cap));
+            foreach ($keep as $r) {
                 $out['maxSeq'] = max($out['maxSeq'], (int) $r['seq']);
             }
-            $out[$k] = array_map(fn ($r) => self::typed($k, $r), $rows);
+            $out[$k] = array_map(fn ($r) => self::typed($k, $r), $keep);
         }
         return $out;
     }

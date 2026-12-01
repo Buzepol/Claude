@@ -81,6 +81,19 @@ test('setup, start session, tap, list, export, buttons, offline queue', { skip, 
   const ms = srv.store.listMarkers(srv.store.activeSession().id);
   assert.equal(ms.filter((m) => m.delayed).length, 1);
 
+  // tijdelijke fout (429) bij het terugsturen mag de tik niet weggooien (review I6)
+  await page.route('**/api/markers', (r) => r.abort());
+  await page.getByRole('button', { name: 'Marker: Highlight' }).click();
+  await page.locator('.banner', { hasText: 'Geen verbinding' }).waitFor();
+  await page.unroute('**/api/markers');
+  let fail429 = 3;
+  await page.route('**/api/markers', (r) => (r.request().method() === 'POST' && fail429-- > 0
+    ? r.fulfill({ status: 429, contentType: 'application/json', body: '{"ok":false,"error":"rate_limited"}' })
+    : r.continue()));
+  await page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await page.waitForFunction(() => document.querySelectorAll('.marker').length === 4, null, { timeout: 15000 });
+  await page.unroute('**/api/markers');
+
   // mobiel formaat: geen horizontale scroll
   await page.setViewportSize({ width: 375, height: 800 });
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);

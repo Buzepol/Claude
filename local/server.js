@@ -52,7 +52,12 @@ export async function startServer(opts = {}) {
     const t0 = Date.now(); // tijdstempel zo vroeg mogelijk
     let url;
     try { url = new URL(req.url, 'http://x'); } catch { res.writeHead(400); res.end(); return; }
-    if (url.pathname.startsWith('/api/')) return api(req, res, url, t0);
+    if (url.pathname.startsWith('/api/')) {
+      return api(req, res, url, t0).catch((e) => {
+        log.error('Onverwachte fout', e && e.stack);
+        if (!res.headersSent) { res.writeHead(500, { 'content-type': 'application/json' }); res.end('{"ok":false,"error":"server_error"}'); }
+      });
+    }
     if ((req.method === 'GET' || req.method === 'HEAD') && await serveStatic(req, res, url.pathname)) return;
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8', ...SECURITY_HEADERS });
     res.end('Niet gevonden');
@@ -85,6 +90,9 @@ export async function startServer(opts = {}) {
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
+  // Een enkele fout mag de server (en daarmee het loggen) nooit stoppen.
+  process.on('unhandledRejection', (e) => console.error('Onafgehandelde fout:', e));
+  process.on('uncaughtException', (e) => console.error('Onafgehandelde fout:', e));
   startServer().then((s) => {
     const stop = () => { s.ctx.log.info('Server stopt…'); s.close().then(() => process.exit(0)); };
     process.on('SIGINT', stop);

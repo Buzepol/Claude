@@ -1,5 +1,5 @@
 // REST-API van de lokale server. Het contract staat in docs/API.md; de PHP-backend implementeert hetzelfde.
-import { networkInterfaces } from 'node:os';
+import { networkInterfaces, hostname } from 'node:os';
 import { json, readBody, parseCookies, createRouter } from './http.js';
 import { safeEqual, hashPassword, verifyPassword } from './auth.js';
 import { RateLimiter } from './ratelimit.js';
@@ -15,6 +15,21 @@ export function lanAddresses() {
     for (const a of list || []) if (a.family === 'IPv4' && !a.internal) out.push(a.address);
   }
   return out;
+}
+
+// Alleen eigen hostnamen accepteren: blokkeert DNS-rebinding vanaf willekeurige websites.
+export function hostAllowed(hostHeader) {
+  if (!hostHeader) return true; // HTTP/1.0 zonder Host
+  let h = String(hostHeader).toLowerCase();
+  h = h.startsWith('[') ? h.slice(1, h.indexOf(']')) : h.replace(/:\d+$/, '');
+  if (['127.0.0.1', 'localhost', '::1'].includes(h)) return true;
+  if (h.endsWith('.local')) return true;
+  if (h === hostname().toLowerCase()) return true;
+  return lanAddresses().includes(h);
+}
+
+function originMatches(origin, hostHeader) {
+  try { return new URL(origin).host.toLowerCase() === String(hostHeader || '').toLowerCase(); } catch { return false; }
 }
 
 export function todString(ms, timeZone) {
@@ -279,9 +294,18 @@ export function createApi(ctx) {
   return async function handleApi(req, res, url, t0) {
     const remote = (ctx.testHooks && req.headers['x-test-remote']) || req.socket.remoteAddress || '';
     const localhost = LOOPBACK.has(remote) && !req.headers['x-forwarded-for'];
+    if (!hostAllowed(req.headers.host)) return json(res, 403, { ok: false, error: 'bad_host' });
+    const mutating = req.method !== 'GET' && req.method !== 'HEAD';
+    if (mutating && req.headers.origin && !originMatches(req.headers.origin, req.headers.host)) {
+      return json(res, 403, { ok: false, error: 'bad_origin' });
+    }
+    if (mutating && (Number(req.headers['content-length'] || 0) > 0 || req.headers['transfer-encoding']) && !/^application\/json\b/i.test(req.headers['content-type'] || '')) {
+      return json(res, 415, { ok: false, error: 'json_required' });
+    }
     const found = route(req.method, url.pathname);
     if (!found) return json(res, 404, { ok: false, error: 'not_found' });
     if (found.methodNotAllowed) return json(res, 405, { ok: false, error: 'method_not_allowed' });
+    if (found.badRequest) return json(res, 400, { ok: false, error: 'bad_request' });
     const limiter = limits[found.opts.limit || 'general'];
     if (!limiter.take(remote)) return json(res, 429, { ok: false, error: 'rate_limited' });
 

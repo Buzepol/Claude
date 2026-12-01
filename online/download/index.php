@@ -103,9 +103,9 @@ li{margin:8px 0}
 <div class="card">
 <h2>Eerste start</h2>
 <ol>
-<li>Pak de zip uit en zet de map <code>BuzepolMarkers</code> bijvoorbeeld in je Programma's- of Documentenmap.</li>
+<li>Pak de zip uit en zet de map <code>BuzepolMarkers</code> in je eigen Programma's-map (<code>~/Applications</code>). Niet in Documenten, Bureaublad of Downloads: daar blokkeert macOS de autostart.</li>
 <li>Rechtsklik op <code>start.command</code> → <b>Open</b> → nogmaals <b>Open</b> (eenmalig, vanwege Gatekeeper).<br>
-Of in Terminal: <code>xattr -dr com.apple.quarantine ~/pad/naar/BuzepolMarkers</code></li>
+Of in Terminal: <code>xattr -dr com.apple.quarantine ~/Applications/BuzepolMarkers</code></li>
 <li>De eerste keer downloadt het script de Node-runtime (±50 MB, internet nodig). Daarna werkt alles offline.</li>
 <li>Open <a href="http://127.0.0.1:8787/">http://127.0.0.1:8787/</a> en stel een admin-wachtwoord in.</li>
 </ol>

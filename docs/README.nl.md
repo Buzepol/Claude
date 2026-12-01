@@ -12,13 +12,14 @@ op het juiste frame van je opname.
 ## 1. Downloaden en eerste start (Mac)
 
 1. Log in op **https://tools.buzepol.nl/markers/download/** en download `buzepol-markers-<versie>.zip`.
-2. Pak de zip uit en zet de map `BuzepolMarkers` op een vaste plek, bijvoorbeeld in `~/Programma's` of `~/Documenten`.
-   Verplaats de map later liever niet (de autostart verwijst ernaar).
+2. Pak de zip uit en zet de map `BuzepolMarkers` in je **eigen Programma's-map** (`~/Applications`; maak die aan als
+   hij nog niet bestaat). Niet in Documenten, Bureaublad, Downloads of iCloud Drive: daar blokkeert macOS de
+   autostart. Verplaats de map later liever niet (de autostart verwijst ernaar).
 3. **Gatekeeper (eenmalig):** macOS blokkeert gedownloade scripts. Kies één van deze twee manieren:
    - Klik met rechts op `start.command`, kies **Open** en klik nog eens op **Open**.
    - Of haal in Terminal het quarantaine-kenmerk van de hele map af:
      ```bash
-     xattr -dr com.apple.quarantine ~/Documenten/BuzepolMarkers
+     xattr -dr com.apple.quarantine ~/Applications/BuzepolMarkers
      ```
 4. Dubbelklik `start.command`. Bij de **eerste** start downloadt het script de Node.js-runtime (v26 LTS, ±50 MB) van
    nodejs.org, controleert de SHA-256 en zet hem in `BuzepolMarkers/runtime/`. Daarna is er nooit meer internet nodig.
@@ -76,6 +77,8 @@ Wil je dat de server altijd draait, ook zonder Terminal-venster? Dubbelklik `ins
 - De server start bij het inloggen en herstart automatisch als hij stopt.
 - De log staat in `~/Library/Application Support/BuzepolMarkers/logs/launchd.log`.
 - Map verplaatst? Voer `install-autostart.command` opnieuw uit.
+- Staat de map in Documenten, Bureaublad, Downloads of iCloud Drive, dan weigert het script: macOS laat
+  achtergrondprocessen daar geen bestanden lezen. Verplaats de map eerst naar `~/Applications`.
 - Uitzetten: `uninstall-autostart.command`.
 
 ## 4. Bijwerken

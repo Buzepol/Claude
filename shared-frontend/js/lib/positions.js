@@ -8,6 +8,12 @@ function safeFrames(tc, fps, df) {
   try { return tcToFrames(tc, fps, df); } catch { return null; }
 }
 
+// null als de clip-start bruikbaar is, anders 'missing' of 'invalid'.
+export function clipStartProblem(session) {
+  if (!session.clip_start_tc) return 'missing';
+  return safeFrames(session.clip_start_tc, Number(session.fps) || 25, !!Number(session.drop_frame)) === null ? 'invalid' : null;
+}
+
 // session: {fps, drop_frame, offset_ms, clip_start_tc, clip_duration_tc}
 // markers: [{id, ts_ms, name, note, color, button_id, source, delayed, deleted}]
 // opts: {tzOffsetMin} of {timeZone}
@@ -32,7 +38,7 @@ export function computeRows(session, markers, opts = {}) {
     if (startF !== null) {
       frame = todF - startF;
       // Over middernacht: clip begint 's middags/avonds, marker na 00:00.
-      if (frame < 0 && startF >= perDay / 2 && frame + perDay >= 0) frame += perDay;
+      if (frame < -perDay / 2) frame += perDay;
       outOfRange = frame < 0 || (durF !== null && durF > 0 && frame > durF);
       clipTc = frame >= 0 ? framesToTc(frame, fps, df) : '-' + framesToTc(-frame, fps, df);
     }

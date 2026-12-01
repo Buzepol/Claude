@@ -217,6 +217,7 @@ export function render(view, { state }) {
     try {
       const r = await get('live');
       setConnection(true);
+      if (await queue.count()) queue.flush().then((f) => { if (f.sent || f.failed) { renderBanner(); } });
       data = r;
       setSync(r.sync);
       drawSession();

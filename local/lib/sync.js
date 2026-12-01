@@ -47,8 +47,7 @@ export function createSync({ store, config, log, fetchImpl = fetch }) {
       const res = store.applyRemoteBatch(resp.changes || {});
       applied += res.applied;
       store.setKv('sync.remote_cursor', resp.cursor ?? since);
-      const more = ['sessions', 'buttons', 'markers'].some((k) => (resp.changes?.[k]?.length || 0) >= PAGE || changes[k].length >= PAGE);
-      if (!more) break;
+      if (!resp.more && store.unsyncedCount() === 0) break;
     }
     // Wat de server net van ons kreeg en terugstuurde is niet opnieuw "dirty": applyRemote zet dirty=0.
     return { pushed, applied };

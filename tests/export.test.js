@@ -105,3 +105,18 @@ test('toEdl Resolve marker format', () => {
   assert.match(edl, /001  001      V     C        (10:00:\d\d;\d\d) (10:00:\d\d;\d\d) \1 \2\r\n/);
   assert.match(edl, / \|C:ResolveColorSand \|M:Mooi \|D:1/);
 });
+
+test('marker shortly before an afternoon clip is out of range, not +24h (review I3)', () => {
+  const rows = computeRows(session({ clip_start_tc: '14:00:00:00' }), [mk('a', at(13, 59, 50))], { tzOffsetMin: TZ });
+  assert.equal(rows[0].frame, -250);
+  assert.equal(rows[0].outOfRange, true);
+  assert.equal(rows[0].clipTc, '-00:00:10:00');
+});
+
+import { clipStartProblem } from '../shared-frontend/js/lib/positions.js';
+test('clipStartProblem flags missing and invalid clip start (review M2)', () => {
+  assert.equal(clipStartProblem(session({ clip_start_tc: '' })), 'missing');
+  assert.equal(clipStartProblem(session({ fps: 29.97, drop_frame: 1, clip_start_tc: '00:01:00;00' })), 'invalid');
+  assert.equal(clipStartProblem(session({ clip_start_tc: '25:00:00:00' })), 'invalid');
+  assert.equal(clipStartProblem(session()), null);
+});

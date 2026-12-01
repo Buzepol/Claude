@@ -12,6 +12,17 @@ QUIET="${1:-}"
 
 pause() { [ "$QUIET" = "--quiet" ] || read -r -p "Druk op Enter om dit venster te sluiten." _ || true; }
 
+# macOS (TCC) staat achtergrondprocessen niet toe in Documenten, Bureaublad, Downloads of iCloud Drive.
+case "$APP_DIR/" in
+  "$HOME/Documents/"*|"$HOME/Desktop/"*|"$HOME/Downloads/"*|"$HOME/Library/Mobile Documents/"*)
+    fail "Autostart werkt niet vanuit Documenten, Bureaublad, Downloads of iCloud Drive (macOS blokkeert dat).
+
+  Verplaats de map BuzepolMarkers naar je eigen Programma's-map (~/Applications,
+  maak die aan als hij nog niet bestaat) en start install-autostart.command daar opnieuw.
+  Je data blijft gewoon bewaard."
+    pause; exit 1 ;;
+esac
+
 ensure_runtime || { pause; exit 1; }
 mkdir -p "$HOME/Library/LaunchAgents" "$LOG_DIR"
 

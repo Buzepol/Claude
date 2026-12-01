@@ -199,3 +199,16 @@ test('bootstrap downloads the real pinned Node from nodejs.org', { skip: !proces
   assert.match(r.stdout, new RegExp(`v${NODEV.replace(/\./g, '\\.')}`));
   process.env.BM_REAL_NODE = join(app, 'runtime', `node-v${NODEV}-linux-x64`, 'bin', 'node');
 });
+
+test('install-autostart refuses TCC-protected folders like ~/Documents (review I7)', async () => {
+  const home = tmp('bm-home-tcc-');
+  const app = join(home, 'Documents', 'BuzepolMarkers');
+  mkdirSync(join(app, 'lib'), { recursive: true });
+  cpSync('local/install-autostart.command', join(app, 'install-autostart.command'));
+  cpSync('local/lib/bootstrap.sh', join(app, 'lib', 'bootstrap.sh'));
+  cpSync('local/runtime.version', join(app, 'runtime.version'));
+  const r = spawnSync('bash', [join(app, 'install-autostart.command'), '--quiet'], { env: { ...process.env, HOME: home }, encoding: 'utf8' });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout + r.stderr, /Programma's|Applications/);
+  assert.ok(!existsSync(join(home, 'Library', 'LaunchAgents', 'nl.buzepol.markers.plist')));
+});

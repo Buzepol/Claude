@@ -438,8 +438,9 @@ final class Api
                     $out[$k] = array_values(array_filter($out[$k], fn ($x) => !isset($pushed[$k . ':' . $x['id'] . ':' . $x['updated_at']])));
                 }
                 $cursor = $out['maxSeq'];
-                unset($out['maxSeq']);
-                return ['ok' => true, 'applied' => $res['applied'], 'skipped' => $res['skipped'], 'changes' => $out, 'cursor' => $cursor];
+                $more = $out['more'];
+                unset($out['maxSeq'], $out['more']);
+                return ['ok' => true, 'applied' => $res['applied'], 'skipped' => $res['skipped'], 'changes' => $out, 'cursor' => $cursor, 'more' => $more];
             }, 'sync'],
         ];
     }

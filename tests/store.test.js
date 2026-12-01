@@ -174,3 +174,30 @@ test('data survives reopen', () => {
   assert.equal(store.activeSession().id, s.id);
   assert.equal(store.listMarkers(s.id).length, 1);
 });
+
+test('paging never skips records of a truncated kind (review I1)', () => {
+  store.markPushed(store.currentSeq());
+  const s = store.createSession({ name: 'P' });
+  for (let i = 0; i < 5; i++) store.addMarker({ sessionId: s.id, name: 'm' + i, color: 'red' });
+  store.createButton({ name: 'later', color: 'blue' });
+  const seen = new Set();
+  for (let round = 0; round < 10 && store.unsyncedCount(); round++) {
+    const d = store.dirtyChanges(3);
+    for (const k of ['sessions', 'buttons', 'markers']) for (const r of d[k]) seen.add(r.id);
+    store.markPushed(d.maxSeq);
+  }
+  assert.equal(seen.size, 7);
+  // pull-kant: cursor mag niet voorbij afgekapte rijen springen
+  let since = 0; const got = new Set();
+  for (let round = 0; round < 20; round++) {
+    const c = store.changesSince(since, 3);
+    for (const k of ['sessions', 'buttons', 'markers']) for (const r of c[k]) got.add(r.id);
+    if (c.maxSeq === since) break;
+    since = c.maxSeq;
+  }
+  assert.ok(got.size >= 7 + 4);
+});
+
+test('database uses synchronous=FULL so acknowledged markers survive power loss (review M4)', () => {
+  assert.equal(store.db.prepare('PRAGMA synchronous').get().synchronous, 2);
+});

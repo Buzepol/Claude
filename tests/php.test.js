@@ -1,6 +1,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
 import { client } from './helpers.js';
 import { hasPhp, startPhp } from './phpserver.js';
 
@@ -137,6 +138,7 @@ test('htaccess files deny data and lib', () => {
   const root = readFileSync('online/.htaccess', 'utf8');
   assert.match(root, /RewriteRule \^api\/ api\.php \[QSA,L\]/);
   assert.match(root, /config\\\.php/);
+  assert.match(root, /^DirectoryIndex index\.html index\.php$/m); // download/ heeft alleen index.php (review I4)
 });
 
 test('canon() identical in JS and PHP', { skip }, async () => {
@@ -166,4 +168,37 @@ test('download page requires login; bearer sync token is accepted', { skip }, as
   assert.equal(r.status, 404);
   r = await c.get('/check.php');
   assert.match(r.text, /pdo_sqlite/);
+});
+
+test('PHP changesSince caps cursor at truncated kind (review I1)', { skip }, () => {
+  const out = execSync(`php -r '
+    require "online/lib/store.php";
+    $f = tempnam(sys_get_temp_dir(), "bm"); $s = new Store($f);
+    $sess = $s->createSession(["name" => "P"]);
+    for ($i = 0; $i < 5; $i++) { $s->addMarker(["sessionId" => $sess["id"], "name" => "m$i", "color" => "red"]); }
+    $s->createButton(["name" => "later", "color" => "blue"]);
+    $since = 0; $ids = [];
+    for ($r = 0; $r < 20; $r++) { $c = $s->changesSince($since, 3);
+      foreach (["sessions","buttons","markers"] as $k) foreach ($c[$k] as $x) $ids[$x["id"]] = 1;
+      if ($c["maxSeq"] === $since) break; $since = $c["maxSeq"]; }
+    echo count($ids);'`).toString();
+  assert.equal(Number(out), 7);
+});
+
+test('PHP seq numbers stay unique under concurrent writers (review I2)', { skip, timeout: 60000 }, async () => {
+  const { spawn } = await import('node:child_process');
+  const { mkdtempSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const db = join(mkdtempSync(join(tmpdir(), 'bm-conc-')), 'c.sqlite');
+  execSync(`php -r 'require "online/lib/store.php"; $s = new Store($argv[1]); $s->createSession(["name"=>"x"]);' ${db}`);
+  const worker = () => new Promise((res) => {
+    const p = spawn('php', ['-r', 'require "online/lib/store.php"; $s = new Store($argv[1]); $id = $s->listSessions()[0]["id"]; for ($i=0;$i<150;$i++) { $s->addMarker(["sessionId"=>$id,"name"=>"m","color"=>"red"]); }', db]);
+    p.on('close', res);
+  });
+  await Promise.all([worker(), worker(), worker()]);
+  const out = execSync(`php -r '$d = new PDO("sqlite:".$argv[1]); echo $d->query("SELECT COUNT(*) - COUNT(DISTINCT seq) FROM markers")->fetchColumn(), " ", $d->query("SELECT COUNT(*) FROM markers")->fetchColumn();' ${db}`).toString();
+  const [dups, total] = out.split(' ').map(Number);
+  assert.equal(total, 450);
+  assert.equal(dups, 0);
 });
