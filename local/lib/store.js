@@ -13,6 +13,9 @@ const DEFAULT_BUTTONS = [['Goed', 'green'], ['Fout', 'red'], ['Highlight', 'yell
 export function openStore(dbPath, { origin = 'local' } = {}) {
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=OFF;');
+  // Migraties voor databases van oudere versies (CREATE TABLE IF NOT EXISTS voegt geen kolommen toe).
+  const cols = new Set(db.prepare('PRAGMA table_info(sessions)').all().map((c) => c.name));
+  if (cols.size && !cols.has('clip_path')) db.exec("ALTER TABLE sessions ADD COLUMN clip_path TEXT NOT NULL DEFAULT ''");
   db.exec(SCHEMA);
 
   const stmts = new Map();
@@ -101,12 +104,12 @@ export function openStore(dbPath, { origin = 'local' } = {}) {
   }
 
   // ---------- sessies ----------
-  const SESSION_EDIT = ['name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_duration_tc', 'status'];
+  const SESSION_EDIT = ['name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_path', 'clip_duration_tc', 'status'];
   function createSession(fields = {}) {
     const now = Date.now();
     const rec = normalize('sessions', {
       id: uuid(), name: '', date: new Date(now).toISOString().slice(0, 10), fps: 25, drop_frame: 0, offset_ms: 0,
-      clip_start_tc: '', clip_filename: '', clip_duration_tc: '', status: 'closed', origin,
+      clip_start_tc: '', clip_filename: '', clip_path: '', clip_duration_tc: '', status: 'closed', origin,
       ...Object.fromEntries(SESSION_EDIT.filter((k) => fields[k] !== undefined).map((k) => [k, fields[k]])),
       created_at: now, updated_at: now, deleted: 0,
     });

@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   offset_ms INTEGER NOT NULL DEFAULT 0,
   clip_start_tc TEXT NOT NULL DEFAULT '',
   clip_filename TEXT NOT NULL DEFAULT '',
+  clip_path TEXT NOT NULL DEFAULT '',
   clip_duration_tc TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'closed',
   origin TEXT NOT NULL DEFAULT 'local',

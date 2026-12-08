@@ -94,7 +94,7 @@ test('toXmeml markersOnly: sequence markers, no clipitem', () => {
 test('toXmeml omits out-of-range markers', () => {
   const rows = computeRows(session(), [mk('a', at(9, 0, 0)), mk('b', at(10, 0, 1))], { tzOffsetMin: TZ });
   const xml = toXmeml(session(), rows, { markersOnly: false });
-  assert.equal((xml.match(/<marker>/g) || []).length, 1);
+  assert.equal((xml.match(/<marker>/g) || []).length, 2); // één in-range marker: op clip én reeks
 });
 
 test('toEdl Resolve marker format', () => {
@@ -119,4 +119,30 @@ test('clipStartProblem flags missing and invalid clip start (review M2)', () => 
   assert.equal(clipStartProblem(session({ fps: 29.97, drop_frame: 1, clip_start_tc: '00:01:00;00' })), 'invalid');
   assert.equal(clipStartProblem(session({ clip_start_tc: '25:00:00:00' })), 'invalid');
   assert.equal(clipStartProblem(session()), null);
+});
+
+test('xmeml with clip also writes sequence markers so they show on the timeline', () => {
+  const rows = computeRows(session(), [mk('a', at(10, 0, 1)), mk('b', at(10, 0, 2))], { tzOffsetMin: TZ });
+  const xml = toXmeml(session(), rows, { markersOnly: false });
+  assert.equal((xml.match(/<marker>/g) || []).length, 4);
+  assert.match(xml, /<\/media>\s*<marker>[\s\S]*<in>25<\/in>[\s\S]*<\/sequence>/);
+});
+
+test('xmeml uses full clip_path for pathurl when set', () => {
+  const s = session({ clip_path: '/Volumes/SSD 1/Opname/A001 cam.mov', clip_filename: '' });
+  const rows = computeRows(s, [mk('a', at(10, 0, 1))], { tzOffsetMin: TZ });
+  const xml = toXmeml(s, rows, { markersOnly: false });
+  assert.match(xml, /<pathurl>file:\/\/localhost\/Volumes\/SSD%201\/Opname\/A001%20cam\.mov<\/pathurl>/);
+  assert.match(xml, /<file id="file-1">\s*<name>A001 cam\.mov<\/name>/);
+});
+
+import { toPremiereCsv } from '../shared-frontend/js/lib/export.js';
+test('toPremiereCsv matches the Premiere marker CSV format', () => {
+  const s = session({ clip_start_tc: '10:00:00:00' });
+  const rows = computeRows(s, [mk('a', at(10, 0, 38, 320), { name: 'Goed', note: 'zei "hoi", toen' }), mk('b', at(9, 0, 0))], { tzOffsetMin: TZ });
+  const csv = toPremiereCsv(s, rows);
+  assert.ok(csv.startsWith('﻿Marker Name,Description,In,Out,Duration,Marker Type\n'));
+  const lines = csv.slice(1).trimEnd().split('\n');
+  assert.equal(lines.length, 2); // header + 1 marker binnen de clip
+  assert.equal(lines[1], 'Goed,"zei ""hoi"", toen",00:00:38:08,00:00:38:08,00:00:00:00,Comment');
 });

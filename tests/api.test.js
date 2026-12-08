@@ -232,3 +232,17 @@ test('cross-site requests are rejected (review I5)', async () => {
   r = await raw('POST', '/api/undo', { origin: `http://127.0.0.1:${srv.port}`, 'content-type': 'application/json' }, '{}');
   assert.notEqual(r.status, 403);
 });
+
+test('companion rate limit never blocks localhost, but does limit LAN clients', async () => {
+  const c = client(base);
+  for (let i = 0; i < 150; i++) {
+    const r = await c.get(`/api/status?key=${key}`);
+    assert.equal(r.status, 200, `localhost call ${i} gaf ${r.status}`);
+  }
+  let limited = false;
+  for (let i = 0; i < 150 && !limited; i++) {
+    const r = await c.get(`/api/status?key=${key}`, { 'x-test-remote': '192.168.1.77' });
+    if (r.status === 429) limited = true;
+  }
+  assert.ok(limited, 'LAN-client wordt begrensd');
+});

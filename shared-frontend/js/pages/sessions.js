@@ -50,12 +50,13 @@ async function renderEdit(view, id, state) {
     offset_ms: h('input', { type: 'number', step: 1, value: s.offset_ms }),
     clip_start_tc: h('input', { class: 'tc', value: s.clip_start_tc, placeholder: 'UU:MM:SS:FF' }),
     clip_filename: h('input', { value: s.clip_filename, placeholder: 'bijv. A001_C003.mov' }),
+    clip_path: h('input', { value: s.clip_path || '', placeholder: '/Volumes/SSD/Opnames/A001_C003.mov' }),
     clip_duration_tc: h('input', { class: 'tc', value: s.clip_duration_tc, placeholder: 'UU:MM:SS:FF (optioneel)' }),
   };
   const current = () => ({
     name: f.name.value, date: f.date.value, fps: Number(f.fps.value), drop_frame: f.drop_frame.checked ? 1 : 0,
     offset_ms: Math.trunc(Number(f.offset_ms.value) || 0), clip_start_tc: f.clip_start_tc.value.trim(),
-    clip_filename: f.clip_filename.value.trim(), clip_duration_tc: f.clip_duration_tc.value.trim(),
+    clip_filename: f.clip_filename.value.trim(), clip_path: f.clip_path.value.trim().replace(/^file:\/\/(localhost)?/, ''), clip_duration_tc: f.clip_duration_tc.value.trim(),
   });
 
   view.append(
@@ -76,6 +77,7 @@ async function renderEdit(view, id, state) {
     h('label', {}, f.drop_frame, ' Drop-frame (29,97 / 59,94)'),
     h('div', { class: 'row' }, h('label', {}, 'Clip-start timecode (TOD van de recorder)', f.clip_start_tc), h('label', {}, 'Clip-duur', f.clip_duration_tc)),
     h('label', {}, 'Bestandsnaam van de opname', f.clip_filename),
+    h('label', {}, 'Volledig pad naar de opname (optioneel; in Finder: selecteer het bestand en druk Option+Cmd+C)', f.clip_path),
     h('div', { class: 'actions' }, h('button', { class: 'btn primary', type: 'submit' }, 'Opslaan'), h('a', { class: 'btn', href: `#/export/${id}` }, 'Exporteren'))),
     calibration(s, tz, f, current),
   );

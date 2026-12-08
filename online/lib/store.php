@@ -39,7 +39,7 @@ final class Store
     public const FPS = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
     public const COLORS = ['green', 'red', 'purple', 'orange', 'yellow', 'white', 'blue', 'cyan'];
     public const FIELDS = [
-        'sessions' => ['id', 'name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_duration_tc', 'status', 'origin', 'created_at', 'updated_at', 'deleted'],
+        'sessions' => ['id', 'name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_path', 'clip_duration_tc', 'status', 'origin', 'created_at', 'updated_at', 'deleted'],
         'buttons' => ['id', 'name', 'color', 'default_note', 'sort_order', 'active', 'created_at', 'updated_at', 'deleted'],
         'markers' => ['id', 'session_id', 'ts_ms', 'button_id', 'name', 'color', 'note', 'source', 'delayed', 'client_ts_ms', 'created_at', 'updated_at', 'deleted'],
     ];
@@ -57,6 +57,11 @@ final class Store
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         ]);
         $this->db->exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=5000;');
+        // Migratie voor oudere databases: kolom clip_path toevoegen als die ontbreekt.
+        $cols = array_column($this->db->query('PRAGMA table_info(sessions)')->fetchAll(), 'name');
+        if ($cols && !in_array('clip_path', $cols, true)) {
+            $this->db->exec("ALTER TABLE sessions ADD COLUMN clip_path TEXT NOT NULL DEFAULT ''");
+        }
         $this->db->exec((string) file_get_contents(__DIR__ . '/schema.sql'));
     }
 
@@ -307,14 +312,14 @@ final class Store
     }
 
     // ---------- sessies ----------
-    private const SESSION_EDIT = ['name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_duration_tc', 'status'];
+    private const SESSION_EDIT = ['name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_path', 'clip_duration_tc', 'status'];
 
     public function createSession(array $fields): array
     {
         $now = now_ms();
         $base = [
             'id' => uuid4(), 'name' => '', 'date' => date('Y-m-d'), 'fps' => 25, 'drop_frame' => 0, 'offset_ms' => 0,
-            'clip_start_tc' => '', 'clip_filename' => '', 'clip_duration_tc' => '', 'status' => 'closed', 'origin' => $this->origin,
+            'clip_start_tc' => '', 'clip_filename' => '', 'clip_path' => '', 'clip_duration_tc' => '', 'status' => 'closed', 'origin' => $this->origin,
             'created_at' => $now, 'updated_at' => $now, 'deleted' => 0,
         ];
         foreach (self::SESSION_EDIT as $k) {

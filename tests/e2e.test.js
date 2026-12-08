@@ -2,6 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { startServer } from '../local/server.js';
 import { tmpHome } from './helpers.js';
 
@@ -52,8 +53,11 @@ test('setup, start session, tap, list, export, buttons, offline queue', { skip, 
   // export
   await page.goto(base + '/#/export');
   await page.getByText('Voorbeeld (2 markers)').waitFor();
-  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Premiere Pro (XML met clip)' }).click()]);
-  assert.match(dl.suggestedFilename(), /^E2E-show-\d{4}-\d{2}-\d{2}\.xml$/);
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Premiere markers (CSV)' }).click()]);
+  assert.match(dl.suggestedFilename(), /^E2E-show-\d{4}-\d{2}-\d{2}-premiere\.csv$/);
+  const csv = readFileSync(await dl.path(), 'utf8');
+  assert.match(csv, /^\uFEFFMarker Name,Description,In,Out,Duration,Marker Type\n/);
+  assert.equal(csv.trim().split('\n').length, 3);
 
   // admin instellen en knoppenpagina
   await page.goto(base + '/#/login');

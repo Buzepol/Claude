@@ -201,3 +201,25 @@ test('paging never skips records of a truncated kind (review I1)', () => {
 test('database uses synchronous=FULL so acknowledged markers survive power loss (review M4)', () => {
   assert.equal(store.db.prepare('PRAGMA synchronous').get().synchronous, 2);
 });
+
+test('sessions store clip_path', () => {
+  const s = store.createSession({ name: 'P', clip_path: '/Volumes/SSD/a.mov' });
+  assert.equal(store.getSession(s.id).clip_path, '/Volumes/SSD/a.mov');
+  assert.equal(store.updateSession(s.id, { clip_path: '/x/b.mov' }).clip_path, '/x/b.mov');
+});
+
+test('old database without clip_path column is migrated', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const f = join(dir, 'old.sqlite');
+  const old = new DatabaseSync(f);
+  old.exec(`CREATE TABLE sessions (id TEXT PRIMARY KEY, name TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '', fps REAL NOT NULL DEFAULT 25,
+    drop_frame INTEGER NOT NULL DEFAULT 0, offset_ms INTEGER NOT NULL DEFAULT 0, clip_start_tc TEXT NOT NULL DEFAULT '', clip_filename TEXT NOT NULL DEFAULT '',
+    clip_duration_tc TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'closed', origin TEXT NOT NULL DEFAULT 'local', created_at INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0, seq INTEGER NOT NULL DEFAULT 0, dirty INTEGER NOT NULL DEFAULT 1);
+    INSERT INTO sessions(id, name) VALUES('old1', 'Oud');`);
+  old.close();
+  const s2 = openStore(f);
+  assert.equal(s2.getSession('old1').clip_path, '');
+  assert.equal(s2.updateSession('old1', { clip_path: '/a.mov' }).clip_path, '/a.mov');
+  s2.close();
+});

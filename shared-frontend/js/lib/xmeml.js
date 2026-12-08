@@ -20,9 +20,13 @@ function markerXml(r, ind) {
   return `${ind}<marker>\n${ind}  <comment>${esc(comment)}</comment>\n${ind}  <name>${esc(r.name)}</name>\n${ind}  <in>${r.frame}</in>\n${ind}  <out>-1</out>\n${ind}</marker>`;
 }
 
-function pathUrl(name) {
-  return 'file://localhost/' + String(name || 'clip.mov').split('/').map(encodeURIComponent).join('/');
+// Volledig pad (macOS) → file://localhost/... ; alleen een bestandsnaam blijft relatief (Premiere vraagt dan om te koppelen).
+function pathUrl(path) {
+  const parts = String(path || 'clip.mov').replace(/^\/+/, '').split('/');
+  return 'file://localhost/' + parts.map(encodeURIComponent).join('/');
 }
+
+const baseName = (p) => String(p || '').split('/').filter(Boolean).pop() || '';
 
 export function toXmeml(session, rows, { markersOnly = false } = {}) {
   const fps = Number(session.fps) || 25;
@@ -37,7 +41,8 @@ export function toXmeml(session, rows, { markersOnly = false } = {}) {
   const lastF = inRange.reduce((m, r) => Math.max(m, r.frame), 0);
   const dur = Math.max(durF, lastF + fps * 10 | 0, 1);
   const seqName = session.name || 'Markers';
-  const clipName = session.clip_filename || 'clip.mov';
+  const clipName = session.clip_filename || baseName(session.clip_path) || 'clip.mov';
+  const clipPath = session.clip_path || clipName;
   const out = [];
   out.push('<?xml version="1.0" encoding="UTF-8"?>', '<!DOCTYPE xmeml>', '<xmeml version="4">');
   out.push('  <sequence id="sequence-1">');
@@ -56,7 +61,7 @@ export function toXmeml(session, rows, { markersOnly = false } = {}) {
     out.push(rateXml(fps, '            '));
     out.push('            <start>0</start>', `            <end>${dur}</end>`, '            <in>0</in>', `            <out>${dur}</out>`);
     out.push('            <file id="file-1">');
-    out.push(`              <name>${esc(clipName)}</name>`, `              <pathurl>${esc(pathUrl(clipName))}</pathurl>`);
+    out.push(`              <name>${esc(clipName)}</name>`, `              <pathurl>${esc(pathUrl(clipPath))}</pathurl>`);
     out.push(rateXml(fps, '              '));
     out.push(`              <duration>${dur}</duration>`);
     out.push(tcXml(fps, df, startStr, startF, '              '));
@@ -79,7 +84,8 @@ export function toXmeml(session, rows, { markersOnly = false } = {}) {
     out.push('          </clipitem>', '        </track>', '      </audio>');
   }
   out.push('    </media>');
-  if (markersOnly) for (const r of inRange) out.push(markerXml(r, '    '));
+  // Reeksmarkers altijd (zichtbaar op de tijdlijn); bij de clipvariant staan ze ook op de clip zelf.
+  for (const r of inRange) out.push(markerXml(r, '    '));
   out.push('  </sequence>', '</xmeml>', '');
   return out.join('\n');
 }

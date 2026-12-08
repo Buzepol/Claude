@@ -306,8 +306,10 @@ export function createApi(ctx) {
     if (!found) return json(res, 404, { ok: false, error: 'not_found' });
     if (found.methodNotAllowed) return json(res, 405, { ok: false, error: 'method_not_allowed' });
     if (found.badRequest) return json(res, 400, { ok: false, error: 'bad_request' });
-    const limiter = limits[found.opts.limit || 'general'];
-    if (!limiter.take(remote)) return json(res, 429, { ok: false, error: 'rate_limited' });
+    const limitName = found.opts.limit || 'general';
+    // Companion draait op deze Mac: een limiet mag marker-plaatsing vanaf localhost nooit blokkeren.
+    const exempt = limitName === 'companion' && localhost;
+    if (!exempt && !limits[limitName].take(remote)) return json(res, 429, { ok: false, error: 'rate_limited' });
 
     const cookies = parseCookies(req.headers.cookie);
     const cookieToken = cookies[COOKIE] || null;

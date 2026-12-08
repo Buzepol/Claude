@@ -80,6 +80,7 @@ test('login, device, web markers, sessions', { skip }, async () => {
   assert.equal((await c.get(`/api/sessions/${s.id}/markers`)).json.markers.length, 1);
   assert.equal((await c.patch(`/api/sessions/${s.id}`, { fps: 26 })).json.error, 'bad_fps');
   assert.equal((await c.patch(`/api/sessions/${s.id}`, { offset_ms: -500 })).json.session.offset_ms, -500);
+  assert.equal((await c.patch(`/api/sessions/${s.id}`, { clip_path: '/Volumes/SSD/a b.mov' })).json.session.clip_path, '/Volumes/SSD/a b.mov');
   const list = (await c.get('/api/sessions')).json;
   assert.equal(list.sessions.find((x) => x.id === s.id).marker_count, 1);
   assert.equal(list.active.id, s.id);

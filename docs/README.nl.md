@@ -284,32 +284,45 @@ mirror, en controleert in beide gevallen de SHA-256.
 
 ## 9. Exporteren naar Premiere Pro (stap voor stap)
 
-1. Controleer bij de sessie de **framerate**, **drop-frame**, de **clip-start-timecode** (TOD van de recorder bij het
-   begin van de opname) en de **bestandsnaam** van de opname. Vul eventueel de **duur** in.
-2. Ga naar **Export** en kies de sessie. De voorbeeldtabel toont per marker de TOD, de clip-timecode en het
-   framenummer. Markers buiten de clip zijn oranje.
-3. Klik op **Premiere Pro (XML met clip)**.
-4. In Premiere: **Bestand › Importeren…** en kies het `.xml`-bestand. Er verschijnt een reeks met de sessienaam en een
-   (offline) clip met de bestandsnaam.
-5. Klik met rechts op de offline clip, kies **Media koppelen…** en wijs je echte opname aan.
-6. De markers staan **op de clip**, op het juiste frame, met naam en notitie.
+Controleer eerst bij de sessie:
+- de **framerate** en **drop-frame**;
+- de **clip-start-timecode**: de TOD van de recorder bij het begin van de opname;
+- de **bestandsnaam** van de opname;
+- liefst ook het **volledige pad** naar de opname. In Finder selecteer je het bestand en druk je Option+Cmd+C; plak
+  het pad daarna in het veld.
 
-Varianten en beperkingen:
-- **Alleen markers:** maakt een lege reeks die begint op de clip-start-TC, met reeksmarkers. Handig om in een
-  bestaande reeks te plakken of als referentie.
-- **Kleur:** Premiere leest markerkleuren niet betrouwbaar uit FCP7-XML. De kleur staat daarom als `[red]`, `[green]`,
-  enz. aan het eind van de opmerking. Met de testpagina (*Test*) kun je zelf controleren hoe jouw Premiere-versie het
-  importeert.
-- Markers **buiten de clip** komen niet in de XML/EDL, wel in de CSV.
+Ga dan naar **Export** en kies de sessie. De voorbeeldtabel toont per marker de TOD, de clip-timecode en het
+framenummer. Markers buiten de clip zijn oranje.
+
+### Markers als CSV (aanbevolen)
+
+1. Klik op **Premiere markers (CSV)**.
+2. Het bestand heeft exact het formaat dat Premiere zelf gebruikt: `Marker Name,Description,In,Out,Duration,Marker Type`.
+   De tijden lopen vanaf `00:00:00:00`, het begin van de opname. Het type is `Comment`.
+3. Open in Premiere de opname of de reeks en importeer het CSV-bestand via het **Markers**-paneel.
+
+### XML
+
+- **Met pad ingevuld:** de hoofdknop is **Premiere XML (met clip)**. De XML wijst direct naar je opname, dus Premiere
+  hoeft niets te koppelen.
+- **Zonder pad:** de hoofdknop is **Premiere XML (alleen markers)**. Dat is een lege reeks die begint op de
+  clip-start-TC. Kies je toch "met clip", dan vraagt Premiere om de opname te koppelen.
+- **Importeren:** in Premiere via **Bestand › Importeren…**. De markers staan als **reeksmarkers** op de tijdlijn en, bij
+  de variant met clip, ook op de clip zelf.
+
+Beperkingen:
+- **Kleur:** Premiere neemt markerkleuren niet over uit XML of CSV. In de XML staat de kleur daarom als `[red]`,
+  `[green]`, enz. aan het eind van de opmerking.
+- Markers **buiten de clip** komen niet in de Premiere-CSV, de XML of de EDL. In de algemene CSV staan ze wel.
 - **Testen zonder echte opname:** met *Test → Maak testsessie* maak je een nep-sessie (25 fps of 29,97 DF, markers
-  elke ~30 s) en download je de XML. Er wordt niets opgeslagen.
+  elke ~30 s) en download je de bestanden. Er wordt niets opgeslagen.
 
 ### DaVinci Resolve (EDL)
 
 Download **DaVinci Resolve (EDL)**. Zet in Resolve de tijdlijn-starttimecode gelijk aan de clip-start, en kies dan
 *Timeline › Import › Timeline Markers from EDL…*. Kleuren worden overgenomen: oranje wordt *Sand*, wit wordt *Cream*.
 
-### CSV
+### Algemene CSV (Excel/Numbers)
 
 Kolommen: `nr, tod, clip_tc, frame, name, note, color, button, source, delayed, out_of_range`. Het bestand is UTF-8 met
 BOM, zodat Excel en Numbers accenten goed tonen.

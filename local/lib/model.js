@@ -3,7 +3,7 @@ export const FPS = [23.976, 24, 25, 29.97, 30, 50, 59.94, 60];
 export const COLORS = ['green', 'red', 'purple', 'orange', 'yellow', 'white', 'blue', 'cyan'];
 
 export const FIELDS = {
-  sessions: ['id', 'name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_duration_tc', 'status', 'origin', 'created_at', 'updated_at', 'deleted'],
+  sessions: ['id', 'name', 'date', 'fps', 'drop_frame', 'offset_ms', 'clip_start_tc', 'clip_filename', 'clip_path', 'clip_duration_tc', 'status', 'origin', 'created_at', 'updated_at', 'deleted'],
   buttons: ['id', 'name', 'color', 'default_note', 'sort_order', 'active', 'created_at', 'updated_at', 'deleted'],
   markers: ['id', 'session_id', 'ts_ms', 'button_id', 'name', 'color', 'note', 'source', 'delayed', 'client_ts_ms', 'created_at', 'updated_at', 'deleted'],
 };

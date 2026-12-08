@@ -1,7 +1,7 @@
 import { h, toast, download, slug, COLOR_HEX, COLOR_NL } from '../ui.js';
 import { get, message } from '../api.js';
 import { go } from '../app.js';
-import { computeRows, clipStartProblem, toCsv, toXmeml, toEdl } from '../lib/export.js';
+import { computeRows, clipStartProblem, toCsv, toPremiereCsv, toXmeml, toEdl } from '../lib/export.js';
 
 export async function render(view, { args, state }) {
   const { sessions, active } = await get('sessions');
@@ -24,11 +24,16 @@ export function showExport(view, session, markers, timeZone) {
   const oor = rows.filter((r) => r.outOfRange).length;
   const base = `${slug(session.name)}-${session.date || 'sessie'}`;
   const startProblem = clipStartProblem(session);
+  const hasPath = !!session.clip_path;
+  const xmlClip = ['Premiere XML (met clip)', `${base}.xml`, () => toXmeml(session, rows, { markersOnly: false }), 'application/xml'];
+  const xmlOnly = ['Premiere XML (alleen markers)', `${base}-markers.xml`, () => toXmeml(session, rows, { markersOnly: true }), 'application/xml'];
+  // [label, bestandsnaam, maker, type, primair]
   const files = [
-    ['Premiere Pro (XML met clip)', `${base}.xml`, () => toXmeml(session, rows, { markersOnly: false }), 'application/xml'],
-    ['Premiere Pro (alleen markers)', `${base}-markers.xml`, () => toXmeml(session, rows, { markersOnly: true }), 'application/xml'],
-    ['CSV (Excel/Numbers)', `${base}.csv`, () => toCsv(session, rows), 'text/csv'],
-    ['DaVinci Resolve (EDL)', `${base}.edl`, () => toEdl(session, rows), 'text/plain'],
+    ['Premiere markers (CSV)', `${base}-premiere.csv`, () => toPremiereCsv(session, rows), 'text/csv', true],
+    // Zonder volledig pad naar de opname is "alleen markers" de veilige standaard (geen koppelvenster).
+    ...(hasPath ? [[...xmlClip, true], [...xmlOnly, false]] : [[...xmlOnly, true], [...xmlClip, false]]),
+    ['CSV (Excel/Numbers)', `${base}.csv`, () => toCsv(session, rows), 'text/csv', false],
+    ['DaVinci Resolve (EDL)', `${base}.edl`, () => toEdl(session, rows), 'text/plain', false],
   ];
   view.append(h('div', { class: 'panel' },
     h('h2', {}, 'Downloaden'),
@@ -38,15 +43,16 @@ export function showExport(view, session, markers, timeZone) {
         : `De clip-start-timecode "${session.clip_start_tc}" is ongeldig voor ${session.fps} fps${Number(session.drop_frame) ? ' DF' : ''}. De XML en EDL bevatten zo geen markers. Pas hem aan bij de sessie.`,
       ' ', h('a', { href: `#/sessies/${session.id}` }, 'Sessie bewerken')) : null,
     oor ? h('div', { class: 'banner warn' }, `${oor} marker(s) vallen buiten de clip. Ze staan wel in de CSV, maar niet in de XML/EDL.`) : null,
-    h('div', { class: 'actions' }, files.map(([label, name, make, type]) => h('button', {
-      class: 'btn primary', onclick: () => { try { download(name, make(), type); } catch (e) { toast(String(e.message || e), { error: true }); } },
+    h('div', { class: 'actions' }, files.map(([label, name, make, type, primary]) => h('button', {
+      class: primary ? 'btn primary' : 'btn', onclick: () => { try { download(name, make(), type); } catch (e) { toast(String(e.message || e), { error: true }); } },
     }, label))),
+    !hasPath ? h('p', { class: 'muted' }, 'Tip: vul bij de sessie het volledige pad naar de opname in, dan wijst de XML met clip direct naar je bestand en hoeft Premiere niets te koppelen. ',
+      h('a', { href: `#/sessies/${session.id}` }, 'Sessie bewerken')) : null,
     h('details', { style: { marginTop: '12px' } }, h('summary', {}, 'Zo importeer je in Premiere Pro'),
-      h('ol', {},
-        h('li', {}, 'Bestand › Importeren… en kies het .xml-bestand.'),
-        h('li', {}, `Premiere maakt een reeks "${session.name}" met de clip "${session.clip_filename || 'clip.mov'}". Klik met rechts op de offline clip › Media koppelen… en kies je opname.`),
-        h('li', {}, 'De markers staan op de clip, op het juiste frame. De kleur staat tussen [haken] in de opmerking (Premiere neemt de kleur uit XML niet over).'),
-        h('li', {}, 'Liever alleen markers? Gebruik "alleen markers": een lege reeks vanaf de clip-start met reeksmarkers.')))));
+      h('p', {}, h('strong', {}, 'Markers (CSV): '), 'open je opname (clip) of reeks, ga naar het Markers-paneel en importeer daar het CSV-bestand. De tijden lopen vanaf 00:00:00:00 = begin van de opname.'),
+      h('p', {}, h('strong', {}, 'XML: '), 'Bestand › Importeren… en kies het .xml-bestand. Premiere maakt een reeks die begint op de clip-start; de markers staan op de tijdlijn van die reeks',
+        hasPath ? ' en op de clip, die direct naar je opname wijst.' : '. Bij "met clip" zonder pad vraagt Premiere om de opname te koppelen.'),
+      h('p', { class: 'muted' }, 'De kleur staat tussen [haken] in de opmerking: Premiere neemt markerkleuren niet over uit XML of CSV.'))));
 
   view.append(h('div', { class: 'panel table-wrap' },
     h('h2', {}, `Voorbeeld (${rows.length} markers)`),

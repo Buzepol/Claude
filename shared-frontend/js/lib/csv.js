@@ -11,3 +11,15 @@ export function toCsv(session, rows) {
   }
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
+
+// Premiere Pro marker-CSV (zelfde formaat als Premiere zelf exporteert; importeren via het Markers-paneel).
+// Tijden relatief aan het begin van de clip (00:00:00:00); markers buiten de clip worden weggelaten.
+export function toPremiereCsv(session, rows) {
+  const lines = ['Marker Name,Description,In,Out,Duration,Marker Type'];
+  const zero = Number(session.drop_frame) ? '00:00:00;00' : '00:00:00:00';
+  for (const r of rows) {
+    if (r.clipTc === null || r.outOfRange) continue;
+    lines.push([r.name, r.note, r.clipTc, r.clipTc, zero, 'Comment'].map(q).join(','));
+  }
+  return '﻿' + lines.join('\n') + '\n';
+}
