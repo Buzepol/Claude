@@ -298,7 +298,8 @@ framenummer. Markers buiten de clip zijn oranje.
 
 1. Klik op **Premiere markers (CSV)**.
 2. Het bestand heeft exact het formaat dat Premiere zelf gebruikt: `Marker Name,Description,In,Out,Duration,Marker Type`.
-   De tijden lopen vanaf `00:00:00:00`, het begin van de opname. Het type is `Comment`.
+   In/Out zijn de **echte timecode (TOD)**, inclusief de offset van de sessie: dezelfde timecode die de camera of
+   recorder in de opname schrijft. Het type is `Comment`. Dit werkt ook zonder ingevulde clip-start.
 3. Open in Premiere de opname of de reeks en importeer het CSV-bestand via het **Markers**-paneel.
 
 ### XML

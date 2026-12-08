@@ -49,7 +49,7 @@ export function showExport(view, session, markers, timeZone) {
     !hasPath ? h('p', { class: 'muted' }, 'Tip: vul bij de sessie het volledige pad naar de opname in, dan wijst de XML met clip direct naar je bestand en hoeft Premiere niets te koppelen. ',
       h('a', { href: `#/sessies/${session.id}` }, 'Sessie bewerken')) : null,
     h('details', { style: { marginTop: '12px' } }, h('summary', {}, 'Zo importeer je in Premiere Pro'),
-      h('p', {}, h('strong', {}, 'Markers (CSV): '), 'open je opname (clip) of reeks, ga naar het Markers-paneel en importeer daar het CSV-bestand. De tijden lopen vanaf 00:00:00:00 = begin van de opname.'),
+      h('p', {}, h('strong', {}, 'Markers (CSV): '), 'open je opname (clip) of reeks, ga naar het Markers-paneel en importeer daar het CSV-bestand. De tijden zijn de echte timecode (TOD, incl. offset), zoals de camera die in de opname schrijft.'),
       h('p', {}, h('strong', {}, 'XML: '), 'Bestand › Importeren… en kies het .xml-bestand. Premiere maakt een reeks die begint op de clip-start; de markers staan op de tijdlijn van die reeks',
         hasPath ? ' en op de clip, die direct naar je opname wijst.' : '. Bij "met clip" zonder pad vraagt Premiere om de opname te koppelen.'),
       h('p', { class: 'muted' }, 'De kleur staat tussen [haken] in de opmerking: Premiere neemt markerkleuren niet over uit XML of CSV.'))));

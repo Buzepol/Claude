@@ -144,5 +144,13 @@ test('toPremiereCsv matches the Premiere marker CSV format', () => {
   assert.ok(csv.startsWith('﻿Marker Name,Description,In,Out,Duration,Marker Type\n'));
   const lines = csv.slice(1).trimEnd().split('\n');
   assert.equal(lines.length, 2); // header + 1 marker binnen de clip
-  assert.equal(lines[1], 'Goed,"zei ""hoi"", toen",00:00:38:08,00:00:38:08,00:00:00:00,Comment');
+  assert.equal(lines[1], 'Goed,"zei ""hoi"", toen",10:00:38:08,10:00:38:08,00:00:00:00,Comment');
+});
+
+test('toPremiereCsv uses TOD incl. offset and works without clip start', () => {
+  const s = session({ clip_start_tc: '', offset_ms: 1000 });
+  const rows = computeRows(s, [mk('a', at(10, 0, 38, 320))], { tzOffsetMin: TZ });
+  const lines = toPremiereCsv(s, rows).slice(1).trimEnd().split('\n');
+  assert.equal(lines.length, 2);
+  assert.equal(lines[1], 'Goed,,10:00:39:08,10:00:39:08,00:00:00:00,Comment');
 });

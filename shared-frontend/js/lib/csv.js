@@ -13,13 +13,14 @@ export function toCsv(session, rows) {
 }
 
 // Premiere Pro marker-CSV (zelfde formaat als Premiere zelf exporteert; importeren via het Markers-paneel).
-// Tijden relatief aan het begin van de clip (00:00:00:00); markers buiten de clip worden weggelaten.
+// In/Out = echte timecode (TOD, incl. sessie-offset), zoals de camera/recorder die in de clip schrijft.
+// Is er een clip-start bekend, dan vallen markers buiten de clip weg; zonder clip-start komen alle markers mee.
 export function toPremiereCsv(session, rows) {
   const lines = ['Marker Name,Description,In,Out,Duration,Marker Type'];
   const zero = Number(session.drop_frame) ? '00:00:00;00' : '00:00:00:00';
   for (const r of rows) {
-    if (r.clipTc === null || r.outOfRange) continue;
-    lines.push([r.name, r.note, r.clipTc, r.clipTc, zero, 'Comment'].map(q).join(','));
+    if (r.outOfRange) continue;
+    lines.push([r.name, r.note, r.todTc, r.todTc, zero, 'Comment'].map(q).join(','));
   }
-  return '﻿' + lines.join('\n') + '\n';
+  return '\uFEFF' + lines.join('\n') + '\n';
 }
