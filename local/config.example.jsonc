@@ -1,0 +1,37 @@
+// Buzepol Marker Logger — lokale configuratie
+// Dit bestand mag je met een teksteditor aanpassen (commentaar is toegestaan).
+// Herstart de server na een wijziging. Geheimen (apiKey, pin, sync.token) kun je
+// ook in de web-UI onder Instellingen opnieuw genereren.
+{
+  // Poort en netwerk-interface. 0.0.0.0 = bereikbaar voor telefoons/tablets op hetzelfde netwerk.
+  "port": 8787,
+  "bind": "0.0.0.0",
+
+  // API-key voor Companion-URL's (/api/m/...?key=...). Na wijzigen alle Companion-knoppen opnieuw kopiëren!
+  "apiKey": "VERVANG_DOOR_EIGEN_KEY",
+
+  // PIN voor apparaten op het LAN (telefoon/tablet).
+  "pin": "123456",
+  // true = de Mac zelf (localhost) hoeft geen PIN in te voeren.
+  "localhostSkipsPin": true,
+
+  // Gehasht admin-wachtwoord (scrypt). null = bij eerste login vanaf deze Mac instellen.
+  "adminPasswordHash": null,
+
+  // Tijdzone voor TOD-weergave en exports.
+  "timezone": "Europe/Amsterdam",
+
+  // Aantal dagelijkse database-backups dat bewaard blijft.
+  "backupKeep": 14,
+
+  // Synchronisatie met de online instance.
+  "sync": {
+    "enabled": false,
+    // Basis-URL van de online instance (zonder /api).
+    "url": "https://tools.buzepol.nl/markers",
+    // Sync-token: moet gelijk zijn aan sync_token in online/config.php.
+    "token": "",
+    // Interval in seconden.
+    "intervalSec": 10
+  }
+}
