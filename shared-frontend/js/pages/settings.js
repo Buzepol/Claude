@@ -112,4 +112,17 @@ export async function render(view, { state }) {
   }, h('h2', {}, 'Admin-wachtwoord wijzigen'),
   h('div', { class: 'row' }, h('label', {}, 'Huidig wachtwoord', cur), h('label', {}, 'Nieuw wachtwoord (min. 8)', nw)),
   h('div', { class: 'actions' }, h('button', { class: 'btn', type: 'submit' }, 'Wachtwoord wijzigen'))));
+
+  // ---------- server stoppen (alleen op deze Mac) ----------
+  if (state.info.localhost) {
+    view.append(h('div', { class: 'panel' }, h('h2', {}, 'Server'),
+      h('p', { class: 'muted' }, 'Stopt de Marker Logger op deze Mac. Companion en telefoons kunnen dan geen markers meer plaatsen tot je Buzepol Markers.app opnieuw opent.'),
+      h('div', { class: 'actions' }, h('button', {
+        class: 'btn danger', type: 'button',
+        onclick: async () => {
+          if (!window.confirm('Server stoppen? Er kunnen dan geen markers meer geplaatst worden.')) return;
+          try { await post('shutdown'); toast('Server gestopt. Open Buzepol Markers.app om opnieuw te starten.', { ms: 10000 }); } catch (err) { toast(message(err), { error: true }); }
+        },
+      }, 'Server stoppen'))));
+  }
 }

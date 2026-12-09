@@ -4,6 +4,8 @@
 
 APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}"
 DATA_DIR="${BUZEPOL_MARKERS_HOME:-$HOME/Library/Application Support/BuzepolMarkers}"
+# Map voor de Node-runtime. De .app zet dit op Application Support, zodat de app-bundle zelf ongewijzigd blijft.
+RUNTIME_ROOT="${RUNTIME_ROOT:-$APP_DIR/runtime}"
 NODE_VERSION="$(tr -d '[:space:]' < "$APP_DIR/runtime.version")"
 MIRROR_BASE="${BM_MIRROR:-https://tools.buzepol.nl/markers/runtime}"
 NODEJS_BASE="${BM_NODEJS_BASE:-https://nodejs.org/dist}"
@@ -28,7 +30,7 @@ detect_platform() {
   ARCH="$arch"
   NODE_DIST="node-v${NODE_VERSION}-${PLATFORM}-${ARCH}"
   NODE_TARBALL="${NODE_DIST}.tar.gz"
-  RUNTIME_DIR="$APP_DIR/runtime/$NODE_DIST"
+  RUNTIME_DIR="$RUNTIME_ROOT/$NODE_DIST"
   NODE_BIN="$RUNTIME_DIR/bin/node"
 }
 
@@ -70,9 +72,9 @@ ensure_runtime() {
   say "Eenmalige installatie: Node.js $NODE_VERSION ($PLATFORM-$ARCH) wordt in deze map gezet."
   say "Daarna werkt de Marker Logger volledig zonder internet."
   say ""
-  mkdir -p "$APP_DIR/runtime"
+  mkdir -p "$RUNTIME_ROOT"
   local tmp ok=""
-  tmp="$(mktemp -d "$APP_DIR/runtime/.download.XXXXXX")"
+  tmp="$(mktemp -d "$RUNTIME_ROOT/.download.XXXXXX")"
   if try_download "$NODEJS_BASE/v$NODE_VERSION" "$tmp"; then ok=1
   elif try_download "$MIRROR_BASE/v$NODE_VERSION" "$tmp"; then ok=1
   fi
@@ -95,7 +97,7 @@ ensure_runtime() {
   rm -rf "$tmp"
   # Oude runtime-versies opruimen (alleen mappen die wij zelf maakten).
   local d
-  for d in "$APP_DIR"/runtime/node-v*; do
+  for d in "$RUNTIME_ROOT"/node-v*; do
     [ -d "$d" ] && [ "$d" != "$RUNTIME_DIR" ] && rm -rf "$d"
   done
   runtime_ok || { fail "De gedownloade Node-runtime start niet."; return 1; }

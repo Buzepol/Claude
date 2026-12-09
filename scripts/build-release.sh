@@ -16,19 +16,22 @@ mkdir -p "$DIST"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 
-# ---------- Mac-zip ----------
-APP="$STAGE/BuzepolMarkers"
-mkdir -p "$APP"
-cp -R "$ROOT/local/lib" "$APP/lib"
-cp "$ROOT/local/server.js" "$ROOT/local/runtime.version" "$ROOT/local/config.example.jsonc" "$APP/"
-cp "$ROOT"/local/*.command "$APP/"
-cp "$ROOT/VERSION" "$APP/VERSION"
-cp -R "$ROOT/shared-frontend" "$APP/app"
-cp "$ROOT/docs/README.nl.md" "$APP/README.txt"
-printf '{ "type": "module" }\n' > "$APP/package.json"
-chmod +x "$APP"/*.command
+# ---------- Mac-zip: alleen "Buzepol Markers.app" + README ----------
+APPB="$STAGE/Buzepol Markers.app"
+RES="$APPB/Contents/Resources/app"
+mkdir -p "$APPB/Contents/MacOS" "$RES"
+sed "s/__VERSION__/$VER/g" "$ROOT/local/macos/Info.plist.template" > "$APPB/Contents/Info.plist"
+cp "$ROOT/local/macos/launcher.sh" "$APPB/Contents/MacOS/BuzepolMarkers"
+chmod +x "$APPB/Contents/MacOS/BuzepolMarkers"
+cp "$ROOT/local/macos/AppIcon.icns" "$APPB/Contents/Resources/AppIcon.icns"
+cp -R "$ROOT/local/lib" "$RES/lib"
+cp "$ROOT/local/server.js" "$ROOT/local/runtime.version" "$ROOT/local/config.example.jsonc" "$RES/"
+cp "$ROOT/VERSION" "$RES/VERSION"
+cp -R "$ROOT/shared-frontend" "$RES/app"
+printf '{ "type": "module" }\n' > "$RES/package.json"
+cp "$ROOT/docs/README.nl.md" "$STAGE/README.txt"
 rm -f "$DIST/$ZIP"
-(cd "$STAGE" && zip -qrX "$DIST/$ZIP" BuzepolMarkers)
+(cd "$STAGE" && zip -qrX "$DIST/$ZIP" "Buzepol Markers.app" README.txt)
 ZIPSHA="$(sha "$DIST/$ZIP")"
 
 # ---------- online-map ----------

@@ -12,22 +12,27 @@ op het juiste frame van je opname.
 ## 1. Downloaden en eerste start (Mac)
 
 1. Log in op **https://tools.buzepol.nl/markers/download/** en download `buzepol-markers-<versie>.zip`.
-2. Pak de zip uit en zet de map `BuzepolMarkers` in je **eigen Programma's-map** (`~/Applications`; maak die aan als
-   hij nog niet bestaat). Niet in Documenten, Bureaublad, Downloads of iCloud Drive: daar blokkeert macOS de
-   autostart. Verplaats de map later liever niet (de autostart verwijst ernaar).
-3. **Gatekeeper (eenmalig):** macOS blokkeert gedownloade scripts. Kies één van deze twee manieren:
-   - Klik met rechts op `start.command`, kies **Open** en klik nog eens op **Open**.
-   - Of haal in Terminal het quarantaine-kenmerk van de hele map af:
+2. Pak de zip uit en sleep **Buzepol Markers.app** naar **Programma's**.
+3. **Gatekeeper (eenmalig):** de app is niet door Apple ondertekend. Kies één van deze twee manieren:
+   - Klik met rechts op de app, kies **Open** en klik nog eens op **Open**.
+   - Of haal in Terminal het quarantaine-kenmerk eraf:
      ```bash
-     xattr -dr com.apple.quarantine ~/Applications/BuzepolMarkers
+     xattr -dr com.apple.quarantine "/Applications/Buzepol Markers.app"
      ```
-4. Dubbelklik `start.command`. Bij de **eerste** start downloadt het script de Node.js-runtime (v26 LTS, ±50 MB) van
-   nodejs.org, controleert de SHA-256 en zet hem in `BuzepolMarkers/runtime/`. Daarna is er nooit meer internet nodig.
-   Een al geïnstalleerde systeem-Node wordt genegeerd. Geen `sudo`, geen Homebrew.
-5. De browser opent `http://127.0.0.1:8787/`. Kies een **admin-wachtwoord** (min. 8 tekens).
+4. Open de app. Er verschijnt geen venster: de server start op de achtergrond en de browser opent
+   `http://127.0.0.1:8787/`. Draait de server al, dan opent alleen de browser.
+5. Bij de **eerste** start downloadt de app de Node.js-runtime (v26 LTS, ±50 MB) van nodejs.org. Je krijgt daar een
+   melding van. De app controleert de SHA-256 en zet de runtime in
+   `~/Library/Application Support/BuzepolMarkers/runtime/`. Daarna is er nooit meer internet nodig. Een al
+   geïnstalleerde systeem-Node wordt genegeerd. Geen `sudo`, geen Homebrew.
+6. Kies een **admin-wachtwoord** (min. 8 tekens).
 
-Geen internet bij de eerste start? Het script legt uit wat je kunt doen: kopieer de map `runtime` van een andere Mac
-waarop de Marker Logger al gedraaid heeft, of zorg voor de mirror op tools.buzepol.nl (zie §8.4).
+**Stoppen:** *Instellingen → Server → Server stoppen*. Hiervoor moet je als admin zijn ingelogd, en het werkt alleen
+op de Mac zelf.
+
+Geen internet bij de eerste start? Dan toont de app een melding. Probeer het opnieuw met internet, of kopieer de map
+`runtime` uit Application Support van een andere Mac waarop de Marker Logger al gedraaid heeft. Ook de mirror op
+tools.buzepol.nl werkt (zie §8.4).
 
 **Waar staat mijn data?** In `~/Library/Application Support/BuzepolMarkers/`:
 
@@ -36,10 +41,10 @@ waarop de Marker Logger al gedraaid heeft, of zorg voor de mirror op tools.buzep
 | `markers.sqlite` | De database (sessies, knoppen, markers) |
 | `config.jsonc` | Instellingen met uitleg in commentaar |
 | `backups/` | Dagelijkse backup van de database, de laatste 14 dagen |
-| `logs/server.log` | Serverlog (`launchd.log` bij autostart) |
-| `app-backups/` | Backup van de app-code van vóór elke update |
+| `logs/server.log`, `logs/app.log` | Serverlog en log van de app-starter |
+| `runtime/` | De Node.js-runtime (eenmalig gedownload) |
 
-Updates en een nieuwe download laten deze map ongemoeid.
+Een nieuwe versie van de app laat deze map ongemoeid.
 
 ## 2. Werken met de Live-pagina
 
@@ -69,31 +74,21 @@ Updates en een nieuwe download laten deze map ongemoeid.
 - Markers buiten de clip (vóór de start of na de duur) worden **gemarkeerd, niet verwijderd**.
 - Gaat een opname over middernacht (bijv. start 23:50), dan krijgen markers na 00:00 de juiste positie (+1 dag).
 
-## 3. Autostart
+## 3. Automatisch starten bij inloggen
 
-Wil je dat de server altijd draait, ook zonder Terminal-venster? Dubbelklik `install-autostart.command`.
-
-- Er wordt een LaunchAgent gemaakt (`~/Library/LaunchAgents/nl.buzepol.markers.plist`), zonder `sudo`.
-- De server start bij het inloggen en herstart automatisch als hij stopt.
-- De log staat in `~/Library/Application Support/BuzepolMarkers/logs/launchd.log`.
-- Map verplaatst? Voer `install-autostart.command` opnieuw uit.
-- Staat de map in Documenten, Bureaublad, Downloads of iCloud Drive, dan weigert het script: macOS laat
-  achtergrondprocessen daar geen bestanden lezen. Verplaats de map eerst naar `~/Applications`.
-- Uitzetten: `uninstall-autostart.command`.
+*Systeeminstellingen → Algemeen → Inlogonderdelen → **+** → kies **Buzepol Markers.app**.* De server start dan bij
+het inloggen op de achtergrond, en de browser opent.
 
 ## 4. Bijwerken
 
-Dubbelklik `update.command`.
+Download de nieuwe zip van de downloadpagina. Vervang **Buzepol Markers.app** in Programma's door de nieuwe versie:
 
-1. Het script leest `version.json` op tools.buzepol.nl en vergelijkt dat met de versie in de map.
-2. Is er een nieuwere versie, dan downloadt het de zip. Daarvoor gebruikt het het sync-token uit je instellingen, dus
-   dat moet ingevuld zijn.
-3. Eerst wordt de huidige app-code gebackupt naar `app-backups/` (de laatste 5 blijven bewaard).
-4. Daarna wordt de app-code vervangen. **Data, instellingen en de runtime blijven behouden.** Vraagt de nieuwe versie
-   een andere Node-versie, dan wordt die bij de volgende start opgehaald.
-5. Staat autostart aan, dan wordt de server automatisch herstart.
+1. Stop eerst de server (*Instellingen → Server stoppen*).
+2. Vervang de app.
+3. Open de nieuwe app.
 
-Terug naar de vorige versie? Pak de nieuwste zip uit `app-backups/` uit over de app-map.
+Data, instellingen en de runtime staan in Application Support en blijven bewaard. Vraagt de nieuwe versie een andere
+Node-versie, dan downloadt de app die bij de eerste start.
 
 ## 5. Companion instellen (Stream Deck)
 
@@ -270,7 +265,7 @@ Voor als nodejs.org onbereikbaar is: download van `https://nodejs.org/dist/v26.1
 - `node-v26.14.0-darwin-arm64.tar.gz`
 - `node-v26.14.0-darwin-x64.tar.gz`
 
-Upload ze ongewijzigd naar `markers/runtime/v26.14.0/`. `start.command` probeert eerst nodejs.org en daarna deze
+Upload ze ongewijzigd naar `markers/runtime/v26.14.0/`. De app probeert eerst nodejs.org en daarna deze
 mirror, en controleert in beide gevallen de SHA-256.
 
 ### 8.5 Nieuwe versie publiceren
@@ -280,7 +275,8 @@ mirror, en controleert in beide gevallen de SHA-256.
 3. Upload `dist/online/download/files/buzepol-markers-<versie>.zip` en `dist/online/version.json`, plus eventueel
    gewijzigde online-bestanden.
 
-`update.command` op de Macs vindt de nieuwe versie dan vanzelf.
+Op de downloadpagina staat de nieuwe zip dan bovenaan (gemarkeerd als nieuwste). Op de Macs vervang je de app
+(zie §4).
 
 ## 9. Exporteren naar Premiere Pro (stap voor stap)
 
@@ -341,12 +337,13 @@ BOM, zodat Excel en Numbers accenten goed tonen.
 
 | Probleem | Oplossing |
 |---|---|
-| "Poort al in gebruik" | Draait de server al via autostart? Open dan http://127.0.0.1:8787/. Of wijzig `port` in `config.jsonc`. |
+| De app opent de browser niet / meldt dat de server niet kon starten | Bekijk `logs/app.log` in Application Support. Is de poort al in gebruik, wijzig dan `port` in `config.jsonc`. |
 | Companion geeft `bad_key` | Kopieer de URL opnieuw (de API-key is vernieuwd). |
 | Companion geeft `no_active_session` | Start een sessie, op de Live-pagina of met de Start-knop. |
 | Telefoon kan niet verbinden | Zit hij op hetzelfde wifi-netwerk? Sta `node` toe in de macOS-firewall. |
 | Sync blijft `offline` | Controleer adres en token. Een `bad_token`-fout betekent dat het token lokaal en online niet gelijk is. |
 | Markers zitten er een vast stukje naast | Kalibreer de offset (§2). |
+| App reageert niet op dubbelklikken | Eenmalig rechtsklik → Open (Gatekeeper), of het `xattr`-commando uit §1. |
 | Database terugzetten | Stop de server en kopieer een bestand uit `backups/` naar `markers.sqlite`. |
 
 ## 12. Voor ontwikkelaars
@@ -364,3 +361,6 @@ npm test
   BM_CONFIG=/pad/naar/config.php php -S 127.0.0.1:8080 -t online online/router-dev.php
   ```
 - Het API-contract staat in `docs/API.md`.
+- Zonder de app starten vanuit de repo: dubbelklik `local/start.command` (opent een Terminal-venster).
+- De .app bouwen: `bash scripts/build-release.sh` maakt `dist/buzepol-markers-<versie>.zip` met
+  `Buzepol Markers.app`. Het icoon maak je opnieuw met `python3 scripts/make-icon.py`.

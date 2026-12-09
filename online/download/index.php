@@ -1,5 +1,5 @@
 <?php
-// Downloadpagina (login met admin-wachtwoord). update.command haalt hier ook zips op met het sync-token.
+// Downloadpagina (login met admin-wachtwoord; met het sync-token als Bearer kan ook een script downloaden).
 declare(strict_types=1);
 
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
@@ -103,13 +103,14 @@ li{margin:8px 0}
 <div class="card">
 <h2>Eerste start</h2>
 <ol>
-<li>Pak de zip uit en zet de map <code>BuzepolMarkers</code> in je eigen Programma's-map (<code>~/Applications</code>). Niet in Documenten, Bureaublad of Downloads: daar blokkeert macOS de autostart.</li>
-<li>Rechtsklik op <code>start.command</code> → <b>Open</b> → nogmaals <b>Open</b> (eenmalig, vanwege Gatekeeper).<br>
-Of in Terminal: <code>xattr -dr com.apple.quarantine ~/Applications/BuzepolMarkers</code></li>
-<li>De eerste keer downloadt het script de Node-runtime (±50 MB, internet nodig). Daarna werkt alles offline.</li>
-<li>Open <a href="http://127.0.0.1:8787/">http://127.0.0.1:8787/</a> en stel een admin-wachtwoord in.</li>
+<li>Pak de zip uit en sleep <code>Buzepol Markers.app</code> naar <b>Programma's</b>.</li>
+<li>Rechtsklik op de app → <b>Open</b> → nogmaals <b>Open</b> (eenmalig, de app is niet door Apple ondertekend).<br>
+Of in Terminal: <code>xattr -dr com.apple.quarantine "/Applications/Buzepol Markers.app"</code></li>
+<li>De eerste keer downloadt de app de Node-runtime (±50 MB, internet nodig). Daarna werkt alles offline.</li>
+<li>De browser opent <a href="http://127.0.0.1:8787/">http://127.0.0.1:8787/</a>: stel een admin-wachtwoord in.</li>
+<li>Automatisch starten bij inloggen: Systeeminstellingen → Algemeen → Inlogonderdelen → <b>+</b> → kies de app.</li>
 </ol>
-<p>Volledige handleiding: <code>README.txt</code> in de zip.</p>
+<p>Bijwerken: download de nieuwe zip en vervang de app. Je data blijft bewaard. Volledige handleiding: <code>README.txt</code> in de zip.</p>
 </div>
 <p><a href="?logout=1">Uitloggen</a> · <a href="../">Naar de web-app</a></p>
 <?php endif; ?>

@@ -45,6 +45,7 @@ Foutcodes: `bad_key` (401), `unknown_button` (404), `inactive_button` (409), `no
 - Markers: `POST /api/markers {buttonId | name,color, note?, sessionId?, delayed?, clientTs?, tsEstimate?}` — tijdstempel = server-ontvangst, behalve bij `delayed:true` (offline-wachtrij): dan `tsEstimate` (client-tijd gecorrigeerd met gemeten klokverschil). · `PATCH /api/markers/{id} {name,note,color,ts_ms}` · `DELETE /api/markers/{id}` (soft) · `POST /api/undo`
 - Instellingen (admin): `GET /api/settings` · `PATCH /api/settings {pin, localhostSkipsPin, timezone, sync:{enabled,url,token,intervalSec}}` · `POST /api/settings/regenerate {what:"apiKey"|"pin"|"syncToken"}` · `POST /api/settings/password {current,password}` (logt alle sessies uit)
 - Sync: `GET /api/sync/status` · `POST /api/sync/now` (alleen lokaal)
+- Server stoppen (admin, alleen vanaf localhost, alleen lokaal): `POST /api/shutdown`
 
 Validatiefouten: `bad_fps`, `bad_drop_frame`, `bad_tc`, `bad_color`, `bad_status`, `not_found`, `bad_json`, `body_too_large`.
 

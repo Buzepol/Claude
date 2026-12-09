@@ -279,6 +279,15 @@ export function createApi(ctx) {
       return { ok: true };
     }],
 
+    // ---------- server stoppen (de .app heeft geen venster om te sluiten) ----------
+    ['POST', '/api/shutdown', (r) => {
+      needAdmin(r);
+      if (!r.localhost) throw fail('localhost_only', 403);
+      if (!ctx.shutdown) throw fail('not_supported', 409);
+      setTimeout(() => ctx.shutdown(), 100);
+      return { ok: true };
+    }],
+
     // ---------- sync ----------
     ['GET', '/api/sync/status', (r) => { needUser(r); return { ok: true, sync: syncStatus() }; }],
     ['POST', '/api/sync/now', async (r) => {

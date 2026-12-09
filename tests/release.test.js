@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync, spawn } from 'node:child_process';
 import { mkdtempSync, existsSync, readFileSync, writeFileSync, mkdirSync, statSync, chmodSync, cpSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as createNetServer } from 'node:net';
 import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -28,25 +29,39 @@ function build() {
   return dist;
 }
 
+const APPNAME = 'Buzepol Markers.app';
+const RES = `${APPNAME}/Contents/Resources/app`;
+
 test('shell scripts parse', () => {
-  for (const f of ['local/start.command', 'local/update.command', 'local/install-autostart.command', 'local/uninstall-autostart.command', 'local/lib/bootstrap.sh', 'scripts/build-release.sh']) {
+  for (const f of ['local/start.command', 'local/macos/launcher.sh', 'local/lib/bootstrap.sh', 'scripts/build-release.sh']) {
     const r = spawnSync('bash', ['-n', f]);
     assert.equal(r.status, 0, `${f}: ${r.stderr}`);
   }
 });
 
-test('release zip and online folder', () => {
+test('release zip contains only the .app and README, online folder complete', () => {
   const d = build();
   const zip = join(d, `buzepol-markers-${VER}.zip`);
   assert.ok(existsSync(zip));
-  const list = execFileSync('unzip', ['-Z1', zip]).toString().split('\n');
-  for (const f of ['BuzepolMarkers/server.js', 'BuzepolMarkers/start.command', 'BuzepolMarkers/update.command', 'BuzepolMarkers/lib/store.js',
-    'BuzepolMarkers/lib/schema.sql', 'BuzepolMarkers/app/index.html', 'BuzepolMarkers/app/js/lib/tc.js', 'BuzepolMarkers/README.txt', 'BuzepolMarkers/VERSION', 'BuzepolMarkers/runtime.version', 'BuzepolMarkers/package.json']) {
+  const list = execFileSync('unzip', ['-Z1', zip]).toString().split('\n').filter(Boolean);
+  for (const f of [`${APPNAME}/Contents/Info.plist`, `${APPNAME}/Contents/MacOS/BuzepolMarkers`, `${APPNAME}/Contents/Resources/AppIcon.icns`,
+    `${RES}/server.js`, `${RES}/lib/store.js`, `${RES}/lib/bootstrap.sh`, `${RES}/lib/print-port.js`, `${RES}/app/index.html`, `${RES}/app/js/lib/tc.js`,
+    `${RES}/VERSION`, `${RES}/runtime.version`, `${RES}/package.json`, 'README.txt']) {
     assert.ok(list.includes(f), `ontbreekt in zip: ${f}`);
   }
-  assert.ok(!list.some((f) => f.includes('runtime/node')), 'zip mag geen Node bevatten');
-  const perms = execFileSync('unzip', ['-Z', zip, 'BuzepolMarkers/start.command']).toString();
-  assert.match(perms, /^-rwx/);
+  assert.ok(list.every((f) => f === 'README.txt' || f.startsWith(`${APPNAME}/`)), 'alleen de .app en README in de zip');
+  assert.ok(!list.some((f) => /runtime\/node|\.command$/.test(f)), 'geen Node-runtime en geen .command-scripts');
+  assert.match(execFileSync('unzip', ['-Z', zip, `${APPNAME}/Contents/MacOS/BuzepolMarkers`]).toString(), /^-rwx/);
+  const x = tmp('bm-plist-');
+  execFileSync('unzip', ['-q', zip, '-d', x]);
+  const plist = JSON.parse(execFileSync('python3', ['-I', '-c',
+    'import plistlib,json,sys;print(json.dumps(plistlib.load(open(sys.argv[1],"rb"))))', join(x, APPNAME, 'Contents', 'Info.plist')]).toString());
+  assert.equal(plist.CFBundleExecutable, 'BuzepolMarkers');
+  assert.equal(plist.CFBundleIdentifier, 'nl.buzepol.markers');
+  assert.equal(plist.CFBundleShortVersionString, VER);
+  assert.equal(plist.CFBundleIconFile, 'AppIcon');
+  assert.equal(plist.CFBundlePackageType, 'APPL');
+  assert.equal(readFileSync(join(x, APPNAME, 'Contents', 'Resources', 'AppIcon.icns')).subarray(0, 4).toString(), 'icns');
   const onl = join(d, 'online');
   for (const f of ['api.php', '.htaccess', 'index.html', 'js/app.js', 'lib/store.php', 'lib/.htaccess', 'data/.htaccess', 'download/index.php', 'check.php', 'config.example.php', `download/files/buzepol-markers-${VER}.zip`]) {
     assert.ok(existsSync(join(onl, f)), `ontbreekt online: ${f}`);
@@ -58,11 +73,11 @@ test('release zip and online folder', () => {
   assert.equal(v.sha256, sha(readFileSync(zip)));
 });
 
-test('server runs from the extracted zip and serves ./app', async () => {
+test('server runs from inside the .app and serves the frontend', async () => {
   const d = build();
   const x = tmp('bm-x-');
   execFileSync('unzip', ['-q', join(d, `buzepol-markers-${VER}.zip`), '-d', x]);
-  const { startServer } = await import(resolve(x, 'BuzepolMarkers/server.js'));
+  const { startServer } = await import(resolve(x, RES, 'server.js'));
   const srv = await startServer({ env: { BUZEPOL_MARKERS_HOME: tmpHome() }, port: 0, bind: '127.0.0.1', quiet: true, sync: false, backups: false });
   try {
     const c = client(`http://127.0.0.1:${srv.port}`);
@@ -71,48 +86,62 @@ test('server runs from the extracted zip and serves ./app', async () => {
   } finally { await srv.close(); }
 });
 
-test('updater: backup, replace code, keep runtime; bearer token required', async () => {
-  const d = build();
-  const zipBuf = readFileSync(join(d, `buzepol-markers-${VER}.zip`));
-  const x = tmp('bm-old-');
-  execFileSync('unzip', ['-q', join(d, `buzepol-markers-${VER}.zip`), '-d', x]);
-  const app = join(x, 'BuzepolMarkers');
-  writeFileSync(join(app, 'VERSION'), '0.9.0\n');
-  writeFileSync(join(app, 'lib', 'oud-bestand.txt'), 'x');
-  mkdirSync(join(app, 'runtime', 'node-vX'), { recursive: true });
-  writeFileSync(join(app, 'runtime', 'node-vX', 'keep'), 'runtime');
-  const home = tmpHome();
-  writeFileSync(join(home, 'config.jsonc'), JSON.stringify({ sync: { token: 'tok-1234567890abcdefghij', url: 'http://unused' } }));
-  const srv = await serve((req, res) => {
-    if (req.url === '/version.json') {
-      res.end(JSON.stringify({ version: VER, file: `buzepol-markers-${VER}.zip`, sha256: sha(zipBuf) }));
-    } else if (req.url.startsWith('/download/?f=') && req.headers.authorization === 'Bearer tok-1234567890abcdefghij') {
-      res.end(zipBuf);
-    } else { res.statusCode = 401; res.end('nee'); }
+function freePort() {
+  return new Promise((res) => {
+    const s = createNetServer();
+    s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => res(port)); });
   });
+}
+
+function run(cmd, args, env) {
+  return new Promise((res) => {
+    const p = spawn(cmd, args, { env: { ...process.env, ...env } });
+    let out = '';
+    p.stdout.on('data', (b) => { out += b; });
+    p.stderr.on('data', (b) => { out += b; });
+    p.on('close', (status) => res({ status, out }));
+  });
+}
+
+test('app launcher: downloads runtime outside the bundle, starts the server in the background, is idempotent', { timeout: 60000 }, async () => {
+  const d = build();
+  const x = tmp('bm-launch-');
+  execFileSync('unzip', ['-q', join(d, `buzepol-markers-${VER}.zip`), '-d', x]);
+  const launcher = join(x, APPNAME, 'Contents', 'MacOS', 'BuzepolMarkers');
+  // nep-runtime die naar de systeem-Node doorverwijst, maar zich als de vastgezette versie meldt
+  const work = tmp('bm-rt-');
+  const name = `node-v${NODEV}-linux-x64`;
+  mkdirSync(join(work, name, 'bin'), { recursive: true });
+  writeFileSync(join(work, name, 'bin', 'node'), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo v${NODEV}; exit 0; fi\nexec "${process.execPath}" "$@"\n`);
+  chmodSync(join(work, name, 'bin', 'node'), 0o755);
+  execFileSync('tar', ['-czf', `${name}.tar.gz`, name], { cwd: work });
+  const tgz = readFileSync(join(work, `${name}.tar.gz`));
+  const mirror = await serve((req, res) => {
+    if (req.url === `/m/v${NODEV}/SHASUMS256.txt`) return res.end(`${sha(tgz)}  ${name}.tar.gz\n`);
+    if (req.url === `/m/v${NODEV}/${name}.tar.gz`) return res.end(tgz);
+    res.statusCode = 404; res.end();
+  });
+  const home = tmpHome();
+  const data = join(home, 'data');
+  mkdirSync(data, { recursive: true });
+  const port = await freePort();
+  writeFileSync(join(data, 'config.jsonc'), JSON.stringify({ port, bind: '127.0.0.1' }));
+  const env = { HOME: home, BUZEPOL_MARKERS_HOME: data, BM_PLATFORM: 'linux', BM_ARCH: 'x86_64', BM_NODEJS_BASE: `${mirror.base}/nope`, BM_MIRROR: `${mirror.base}/m`, BM_NO_BROWSER: '1' };
   try {
-    const { runUpdate } = await import('../local/lib/update.js');
-    const logs = [];
-    const r = await runUpdate({ appDir: app, env: { BUZEPOL_MARKERS_HOME: home, BM_UPDATE_BASE: srv.base }, log: (m) => logs.push(m) });
-    assert.equal(r.updated, true);
-    assert.equal(readFileSync(join(app, 'VERSION'), 'utf8').trim(), VER);
-    assert.ok(!existsSync(join(app, 'lib', 'oud-bestand.txt')));
-    assert.equal(readFileSync(join(app, 'runtime', 'node-vX', 'keep'), 'utf8'), 'runtime');
-    assert.ok(existsSync(r.backup));
-    assert.ok(execFileSync('unzip', ['-Z1', r.backup]).toString().includes('lib/oud-bestand.txt'));
-    assert.ok(statSync(join(app, 'start.command')).mode & 0o100);
-    const again = await runUpdate({ appDir: app, env: { BUZEPOL_MARKERS_HOME: home, BM_UPDATE_BASE: srv.base }, log: () => {} });
-    assert.equal(again.updated, false);
-    // fout sha → niets wijzigen
-    writeFileSync(join(app, 'VERSION'), '0.9.0\n');
-    const bad = await serve((req, res) => {
-      if (req.url === '/version.json') res.end(JSON.stringify({ version: VER, file: 'x.zip', sha256: 'deadbeef' }));
-      else res.end(zipBuf);
-    });
-    await assert.rejects(runUpdate({ appDir: app, env: { BUZEPOL_MARKERS_HOME: home, BM_UPDATE_BASE: bad.base }, log: () => {} }), /Controlegetal/);
-    assert.equal(readFileSync(join(app, 'VERSION'), 'utf8').trim(), '0.9.0');
-    await bad.close();
-  } finally { await srv.close(); }
+    const r1 = await run('bash', [launcher], env);
+    assert.equal(r1.status, 0, r1.out);
+    assert.ok(existsSync(join(data, 'runtime', name, 'bin', 'node')), 'runtime in Application Support');
+    assert.ok(!existsSync(join(x, APPNAME, 'Contents', 'Resources', 'app', 'runtime')), 'app-bundle blijft ongewijzigd');
+    const t = await fetch(`http://127.0.0.1:${port}/api/time`);
+    assert.equal(t.status, 200);
+    const pid = Number(readFileSync(join(data, 'server.pid'), 'utf8'));
+    assert.ok(pid > 0);
+    const r2 = await run('bash', [launcher], env);
+    assert.equal(r2.status, 0, r2.out);
+    assert.match(r2.out, /draait al/);
+    assert.equal(Number(readFileSync(join(data, 'server.pid'), 'utf8')), pid);
+    process.kill(pid);
+  } finally { await mirror.close(); }
 });
 
 // Bootstrap zonder internet: een nep-"nodejs.org" (404) en een nep-mirror met een nep-node.
@@ -157,6 +186,11 @@ test('bootstrap: falls back to mirror, verifies SHA-256, installs runtime', asyn
     assert.equal(r.status, 0, r.stderr + r.stdout);
     assert.match(r.stdout, /Controlegetal \(SHA-256\) klopt/);
     assert.ok(existsSync(join(app, 'runtime', t.name, 'bin', 'node')));
+    // RUNTIME_ROOT: runtime buiten de app-map (gebruikt door de .app)
+    const rt = tmp('bm-rtroot-');
+    r = await runBootstrap(app, { ...env, RUNTIME_ROOT: rt });
+    assert.equal(r.status, 0, r.stderr + r.stdout);
+    assert.ok(existsSync(join(rt, t.name, 'bin', 'node')));
     // tweede keer: offline, geen download
     r = await runBootstrap(app, { BM_NODEJS_BASE: 'http://127.0.0.1:1', BM_MIRROR: 'http://127.0.0.1:1' });
     assert.equal(r.status, 0);
@@ -200,15 +234,3 @@ test('bootstrap downloads the real pinned Node from nodejs.org', { skip: !proces
   process.env.BM_REAL_NODE = join(app, 'runtime', `node-v${NODEV}-linux-x64`, 'bin', 'node');
 });
 
-test('install-autostart refuses TCC-protected folders like ~/Documents (review I7)', async () => {
-  const home = tmp('bm-home-tcc-');
-  const app = join(home, 'Documents', 'BuzepolMarkers');
-  mkdirSync(join(app, 'lib'), { recursive: true });
-  cpSync('local/install-autostart.command', join(app, 'install-autostart.command'));
-  cpSync('local/lib/bootstrap.sh', join(app, 'lib', 'bootstrap.sh'));
-  cpSync('local/runtime.version', join(app, 'runtime.version'));
-  const r = spawnSync('bash', [join(app, 'install-autostart.command'), '--quiet'], { env: { ...process.env, HOME: home }, encoding: 'utf8' });
-  assert.notEqual(r.status, 0);
-  assert.match(r.stdout + r.stderr, /Programma's|Applications/);
-  assert.ok(!existsSync(join(home, 'Library', 'LaunchAgents', 'nl.buzepol.markers.plist')));
-});

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Buzepol Marker Logger — starten (dubbelklik in Finder).
-# Eerste keer: rechtsklik → Open (Gatekeeper). Zie README.txt.
+# Voor ontwikkelaars: start de server vanuit de repo. Gebruikers starten Buzepol Markers.app.
 APP_DIR="$(cd "$(dirname "$0")" && pwd)"
 export APP_DIR
 # shellcheck source=lib/bootstrap.sh
@@ -16,8 +16,8 @@ if ! ensure_runtime; then
   exit 1
 fi
 
-if [ -f "$HOME/Library/LaunchAgents/nl.buzepol.markers.plist" ] && curl -fs -m 2 "http://127.0.0.1:8787/api/time" >/dev/null 2>&1; then
-  say "De Marker Logger draait al op de achtergrond (autostart)."
+if curl -fs -m 2 "http://127.0.0.1:8787/api/time" >/dev/null 2>&1; then
+  say "De Marker Logger draait al (bijv. gestart via de app)."
   say "Open http://127.0.0.1:8787/ in je browser."
   command -v open >/dev/null && open "http://127.0.0.1:8787/"
   read -r -p "Druk op Enter om dit venster te sluiten." _ || true

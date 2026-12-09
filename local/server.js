@@ -77,7 +77,7 @@ export async function startServer(opts = {}) {
   for (const ip of lanAddresses()) log.info(`  LAN: http://${ip}:${ctx.port}/`);
   log.info(`Data: ${p.home}`);
 
-  return {
+  const handle = {
     port: ctx.port, config, store, ctx, paths: p,
     close: () => new Promise((resolve) => {
       ctx.sync?.stop();
@@ -86,6 +86,12 @@ export async function startServer(opts = {}) {
       server.close(() => { store.close(); resolve(); });
     }),
   };
+  ctx.shutdown = async () => {
+    log.info('Server gestopt via de web-UI.');
+    await handle.close();
+    if (opts.onShutdown) opts.onShutdown(); else process.exit(0);
+  };
+  return handle;
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
